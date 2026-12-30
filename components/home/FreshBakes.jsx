@@ -26,9 +26,9 @@ export default function FreshBakes() {
           {/* Left: Visual Timeline Storytelling */}
           <div className="space-y-12 order-last lg:order-first">
             <div className="space-y-4 text-center lg:text-left">
-              <span className="text-caramel font-black uppercase tracking-[0.4em] text-[10px]">The Baker's Routine</span>
+              <span className="text-caramel-text font-bold tracking-wider text-xs">The Baker&apos;s Routine</span>
               <h2 className="text-4xl md:text-7xl font-serif text-brown leading-[1.1]">
-                Baked while <br /> <span className=" text-caramel">you sleep.</span>
+                Baked while <br /> <span className="text-caramel-text">you sleep.</span>
               </h2>
             </div>
 
@@ -44,16 +44,16 @@ export default function FreshBakes() {
                 >
                   <div className="flex flex-col items-center gap-2">
                     <div className="w-px h-8 bg-brown/10" />
-                    <div className="w-12 h-12 rounded-full border border-brown/10 flex items-center justify-center text-brown bg-white shadow-soft group-hover:bg-caramel group-hover:text-white transition-all duration-500">
+                    <div className="w-12 h-12 rounded-full border border-brown/10 flex items-center justify-center text-brown bg-white shadow-soft group-hover:bg-caramel group-hover:text-brown transition-colors duration-300">
                       <step.icon className="w-5 h-5" />
                     </div>
                   </div>
                   <div className="flex-grow pt-8">
                     <div className="flex items-baseline gap-3">
-                      <span className="text-[10px] font-black text-caramel/60">{step.time}</span>
+                      <span className="text-xs font-bold text-caramel-text">{step.time}</span>
                       <h3 className="text-xl font-serif text-brown font-bold">{step.stage}</h3>
                     </div>
-                    <p className="text-sm text-muted max-w-xs mt-1">{step.desc}</p>
+                    <p className="text-sm text-muted-foreground max-w-xs mt-1">{step.desc}</p>
                   </div>
                 </motion.div>
               ))}
@@ -61,7 +61,7 @@ export default function FreshBakes() {
 
             <div className="pt-8 text-center lg:text-left">
               <Link href="/shop" className="inline-block w-full sm:w-auto">
-                <Button className="w-full sm:w-auto px-12 py-8 rounded-full bg-brown hover:bg-caramel text-white text-lg font-bold shadow-2xl transition-all group active:scale-95 border-none">
+                <Button className="w-full sm:w-auto px-12 py-8 rounded-full bg-brown hover:bg-brown-hover text-cream text-lg font-bold shadow-2xl transition-colors group active:scale-95 border-none">
                   Visit the Bakery
                   <motion.span
                     animate={{ x: [0, 5, 0] }}
@@ -93,10 +93,10 @@ export default function FreshBakes() {
                 className="object-cover"
                 sizes="(max-width: 768px) 100vw, 50vw"
               />
-              {/* Glass Info Card */}
-              <div className="absolute bottom-8 left-8 right-8 p-6 bg-white/60 backdrop-blur-md rounded-3xl border border-white/40 shadow-xl">
-                <p className="text-brown font-serif  text-lg leading-tight">
-                  "The irresistible aroma of dawn, captured in every loaf."
+              {/* Info Card */}
+              <div className="absolute bottom-6 left-6 right-6 p-5 bg-cream/95 backdrop-blur-md rounded-2xl border border-border shadow-warm">
+                <p className="text-brown font-serif text-lg leading-tight">
+                  &ldquo;The irresistible aroma of dawn, captured in every loaf.&rdquo;
                 </p>
               </div>
             </div>
