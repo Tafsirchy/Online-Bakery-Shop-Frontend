@@ -34,6 +34,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'react-toastify';
 import Pagination from '@/components/shared/Pagination';
+import ConfirmDialog from '@/components/shared/ConfirmDialog';
 
 export default function AdminCategories() {
   const [categories, setCategories] = useState([]);
@@ -124,12 +125,18 @@ export default function AdminCategories() {
     }
   };
 
-  const handleDelete = async (id) => {
-    if (!confirm('Are you sure you want to delete this category? This will fail if products are still assigned to it.')) return;
+  const [categoryToDelete, setCategoryToDelete] = useState(null);
 
+  const handleDelete = (id) => {
+    setCategoryToDelete(id);
+  };
+
+  const confirmDeleteCategory = async () => {
+    if (!categoryToDelete) return;
     try {
-      await axios.delete(`/categories/${id}`);
+      await axios.delete(`/categories/${categoryToDelete}`);
       toast.success('Category deleted successfully');
+      setCategoryToDelete(null);
       await fetchCategories();
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to delete category');
@@ -142,7 +149,7 @@ export default function AdminCategories() {
         <header className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <div className="space-y-0.5">
             <h1 className="text-2xl md:text-3xl font-serif text-brown font-bold">Manage Collections</h1>
-            <p className="text-muted text-xs md:text-sm">Total collections: {categories.length}</p>
+            <p className="text-muted-foreground text-xs md:text-sm">Total collections: {categories.length}</p>
           </div>
 
           <Dialog open={open} onOpenChange={setOpen}>
@@ -163,7 +170,7 @@ export default function AdminCategories() {
                       <h2 className="text-lg md:text-xl font-serif text-white font-extrabold leading-tight tracking-[0.01em]">
                         {editingId ? 'Refine Collection' : 'New Collection'}
                       </h2>
-                      <p className="text-[10px] text-caramel/95 uppercase tracking-[0.2em] font-bold">Collection Management</p>
+                      <p className="text-xs text-caramel font-semibold">Collection Management</p>
                     </div>
                   </div>
                   <DialogClose asChild>
@@ -238,7 +245,7 @@ export default function AdminCategories() {
                           id="isFeatured"
                           checked={formData.isFeatured}
                           onChange={(e) => setFormData({ ...formData, isFeatured: e.target.checked })}
-                          className="h-6 w-6 rounded-md border-brown/10 text-caramel focus:ring-caramel transition-all"
+                          className="h-6 w-6 rounded-md border-brown/10 text-caramel-text focus:ring-caramel transition-all"
                         />
                         <Label htmlFor="isFeatured" className="cursor-pointer font-bold text-brown text-sm">Featured</Label>
                       </div>
@@ -282,12 +289,12 @@ export default function AdminCategories() {
                       {category.image ? (
                         <img src={category.image} alt="" className="w-full h-full object-cover" />
                       ) : (
-                        <Layers className="w-6 h-6 text-caramel/40" />
+                        <Layers className="w-6 h-6 text-caramel-text/40" />
                       )}
                     </div>
                     <div className="flex-1 min-w-0">
                       <h4 className="font-serif text-brown font-bold truncate">{category.name}</h4>
-                      <p className="text-xs text-muted line-clamp-1 ">{category.subtitle || 'No subtitle'}</p>
+                      <p className="text-xs text-muted-foreground line-clamp-1 ">{category.subtitle || 'No subtitle'}</p>
                     </div>
                   </div>
 
@@ -298,14 +305,14 @@ export default function AdminCategories() {
                         {category.isActive ? 'Active' : 'Inactive'}
                       </span>
                       {category.isFeatured && (
-                        <span className="px-2 py-0.5 bg-caramel/10 text-caramel rounded text-[8px] font-bold uppercase tracking-wider">Featured</span>
+                        <span className="px-2 py-0.5 bg-caramel/10 text-caramel-text rounded text-[8px] font-bold uppercase tracking-wider">Featured</span>
                       )}
                     </div>
                     <div className="flex gap-2">
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="h-10 w-10 rounded-xl text-muted hover:text-sage hover:bg-sage/5"
+                        className="h-10 w-10 rounded-xl text-muted-foreground hover:text-sage hover:bg-sage/5"
                         onClick={() => openEditDialog(category)}
                       >
                         <Pencil className="w-4 h-4" />
@@ -313,7 +320,7 @@ export default function AdminCategories() {
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="h-10 w-10 rounded-xl text-muted hover:text-red-500 hover:bg-red-50"
+                        className="h-10 w-10 rounded-xl text-muted-foreground hover:text-red-500 hover:bg-red-50"
                         onClick={() => handleDelete(category._id)}
                       >
                         <Trash2 className="w-4 h-4" />
@@ -345,13 +352,13 @@ export default function AdminCategories() {
                             {category.image ? (
                               <img src={category.image} className="w-full h-full object-cover" alt="" />
                             ) : (
-                              <Layers className="w-5 h-5 text-caramel/40" />
+                              <Layers className="w-5 h-5 text-caramel-text/40" />
                             )}
                           </div>
                           <span className="font-serif text-brown font-bold">{category.name}</span>
                         </div>
                       </TableCell>
-                      <TableCell className="text-sm text-muted ">
+                      <TableCell className="text-sm text-muted-foreground ">
                         {category.subtitle || '-'}
                       </TableCell>
                       <TableCell>
@@ -363,16 +370,16 @@ export default function AdminCategories() {
                       </TableCell>
                       <TableCell>
                         {category.isFeatured ? (
-                          <span className="px-2 py-0.5 bg-caramel/10 text-caramel rounded text-[10px] font-bold uppercase tracking-wider">Featured</span>
+                          <span className="px-2 py-0.5 bg-caramel/10 text-caramel-text rounded text-[10px] font-bold uppercase tracking-wider">Featured</span>
                         ) : (
-                          <span className="text-muted text-[10px] font-bold opacity-30">—</span>
+                          <span className="text-muted-foreground text-[10px] font-bold opacity-30">—</span>
                         )}
                       </TableCell>
                       <TableCell className="text-right space-x-2 px-6">
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="h-10 w-10 rounded-xl text-muted hover:text-sage hover:bg-sage/10"
+                          className="h-10 w-10 rounded-xl text-muted-foreground hover:text-sage hover:bg-sage/10"
                           onClick={() => openEditDialog(category)}
                         >
                           <Pencil className="w-4 h-4" />
@@ -380,7 +387,7 @@ export default function AdminCategories() {
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="h-10 w-10 rounded-xl text-muted hover:text-red-500 hover:bg-red-50"
+                          className="h-10 w-10 rounded-xl text-muted-foreground hover:text-red-500 hover:bg-red-50"
                           onClick={() => handleDelete(category._id)}
                         >
                           <Trash2 className="w-4 h-4" />
@@ -404,6 +411,15 @@ export default function AdminCategories() {
           </>
         )}
       </div>
+
+      <ConfirmDialog
+        open={Boolean(categoryToDelete)}
+        onOpenChange={(open) => { if (!open) setCategoryToDelete(null); }}
+        title="Delete Category"
+        description="Are you sure you want to delete this category? Deletion will fail if products are still assigned to it."
+        confirmLabel="Delete Category"
+        onConfirm={confirmDeleteCategory}
+      />
     </div>
   );
 }
