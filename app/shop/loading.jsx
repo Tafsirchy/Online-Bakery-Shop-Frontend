@@ -52,7 +52,7 @@ export default function ShopLoading() {
           <div className="flex flex-col sm:flex-row gap-4 justify-between items-center bg-cream-highlight p-3 md:p-4 rounded-2xl md:rounded-3xl border border-brown/5 shadow-soft">
             <div className="flex items-center gap-3 w-full sm:max-w-md">
               <div className="relative flex-1 h-12 md:h-14 bg-white rounded-xl md:rounded-2xl border border-brown/5 flex items-center px-4">
-                <Search className="w-4 h-4 text-muted opacity-20" />
+                <Search className="w-4 h-4 text-muted-foreground opacity-20" />
                 <Skeleton className="ml-3 h-4 w-32 rounded-full" />
               </div>
               <Skeleton className="md:hidden h-12 w-12 rounded-xl" />
