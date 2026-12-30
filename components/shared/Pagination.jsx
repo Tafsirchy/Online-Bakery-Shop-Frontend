@@ -33,7 +33,7 @@ export default function Pagination({
 
   return (
     <div className="flex flex-col sm:flex-row items-center justify-between gap-4 px-2 py-4 border-t border-border-light/50">
-      <div className="text-sm text-muted font-medium ">
+      <div className="text-sm text-muted-foreground font-medium ">
         Showing <span className="font-bold text-brown">{(currentPage - 1) * itemsPerPage + 1}</span> to{' '}
         <span className="font-bold text-brown">{Math.min(currentPage * itemsPerPage, totalItems)}</span> of{' '}
         <span className="font-bold text-brown">{totalItems}</span> entries
