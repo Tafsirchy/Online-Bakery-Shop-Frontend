@@ -24,6 +24,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import Link from 'next/link';
 import { useAuthStore } from '@/store/useAuthStore';
 import { Textarea } from '@/components/ui/textarea';
+import ConfirmDialog from '@/components/shared/ConfirmDialog';
 import Image from 'next/image';
 import {
   Trash2,
@@ -79,8 +80,14 @@ export default function ProductDetailsPage() {
   }, [id, router]);
 
   const handleAddToCart = () => {
-    addToCart(product, quantity);
-    toast.success(`${product.name} added to cart!`);
+    if (!product || product.stock <= 0) {
+      toast.error('This item is currently out of stock.');
+      return;
+    }
+    const added = addToCart(product, Math.min(quantity, product.stock));
+    if (added) {
+      toast.success(`${product.name} added to cart`);
+    }
   };
 
   const handleToggleWishlist = (e) => {
@@ -112,6 +119,7 @@ export default function ProductDetailsPage() {
 
   const [editingReviewId, setEditingReviewId] = useState(null);
   const [editFormData, setEditFormData] = useState({ rating: 5, comment: '' });
+  const [reviewToDelete, setReviewToDelete] = useState(null);
 
   const handleEditClick = (review) => {
     setEditingReviewId(review._id);
@@ -130,16 +138,29 @@ export default function ProductDetailsPage() {
     }
   };
 
-  const handleDeleteReview = async (reviewId) => {
-    if (!confirm('Are you sure you want to delete this review?')) return;
+  const confirmDeleteReview = async () => {
+    if (!reviewToDelete) return;
     try {
-      await axios.delete(`/reviews/${reviewId}`);
+      await axios.delete(`/reviews/${reviewToDelete}`);
       toast.success('Review deleted');
+      setReviewToDelete(null);
       fetchData();
     } catch (err) {
       toast.error('Failed to delete review');
     }
   };
+
+  const handleDeleteReview = (reviewId) => {
+    setReviewToDelete(reviewId);
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-[70vh] flex items-center justify-center bg-background">
+        <Loader2 className="w-10 h-10 text-sage animate-spin" />
+      </div>
+    );
+  }
 
   if (!product) return null;
 
@@ -153,7 +174,7 @@ export default function ProductDetailsPage() {
         <div className="flex items-center justify-between mb-12">
           <Link
             href="/shop"
-            className="group flex items-center gap-2 text-muted hover:text-brown transition-colors"
+            className="group flex items-center gap-2 text-muted-foreground hover:text-brown transition-colors"
           >
             <div className="w-10 h-10 rounded-full bg-cream-highlight flex items-center justify-center group-hover:bg-sage group-hover:text-white transition-all shadow-sm">
               <ArrowLeft className="w-5 h-5" />
@@ -161,7 +182,7 @@ export default function ProductDetailsPage() {
             <span className="font-medium">Back to Shop</span>
           </Link>
 
-          <div className="flex items-center gap-2 text-sm text-muted/60 font-medium">
+          <div className="flex items-center gap-2 text-sm text-muted-foreground font-medium">
             <Link href="/" className="hover:text-brown">Home</Link>
             <span>/</span>
             <Link href="/shop" className="hover:text-brown">Shop</Link>
@@ -241,15 +262,15 @@ export default function ProductDetailsPage() {
                       {[1, 2, 3, 4, 5].map((star) => (
                         <Star
                           key={star}
-                          className={`w-4 h-4 ${star <= Math.round(product.averageRating) ? 'fill-caramel text-caramel' : 'text-gray-200'}`}
+                          className={`w-4 h-4 ${star <= Math.round(product.averageRating) ? 'fill-caramel text-caramel-text' : 'text-gray-200'}`}
                         />
                       ))}
                     </div>
                     <span className="font-bold">{product.averageRating}</span>
-                    <span className="text-muted text-sm">({product.numOfReviews} reviews)</span>
+                    <span className="text-muted-foreground text-sm">({product.numOfReviews} reviews)</span>
                   </div>
 
-                  <div className={`text-sm font-medium ${product.stock > 0 ? 'text-sage' : 'text-red-400'}`}>
+                  <div className={`text-sm font-medium ${product.stock > 0 ? 'text-sage' : 'text-destructive'}`}>
                     {product.stock > 0 ? '● In Stock' : '● Out of Stock'}
                   </div>
                 </div>
@@ -258,14 +279,14 @@ export default function ProductDetailsPage() {
               <div className="flex items-baseline gap-4">
                 <span className="text-4xl font-bold text-sage">৳{currentPrice}</span>
                 {hasDiscount && (
-                  <span className="text-xl text-muted line-through">৳{product.price}</span>
+                  <span className="text-xl text-muted-foreground line-through">৳{product.price}</span>
                 )}
               </div>
 
               <details className="group">
-                <summary className="text-muted leading-relaxed text-base md:text-lg max-w-xl cursor-pointer list-none flex items-start justify-between lg:block lg:cursor-auto lg:pointer-events-none">
+                <summary className="text-muted-foreground leading-relaxed text-base md:text-lg max-w-xl cursor-pointer list-none flex items-start justify-between lg:block lg:cursor-auto lg:pointer-events-none">
                   <span className="line-clamp-2 lg:line-clamp-none group-open:line-clamp-none transition-all">{product.description}</span>
-                  <span className="lg:hidden text-caramel text-xs font-bold tracking-widest uppercase ml-4 mt-1 shrink-0 whitespace-nowrap group-open:hidden">Read More</span>
+                  <span className="lg:hidden text-caramel-text text-xs font-bold tracking-widest uppercase ml-4 mt-1 shrink-0 whitespace-nowrap group-open:hidden">Read More</span>
                 </summary>
               </details>
 
@@ -273,21 +294,27 @@ export default function ProductDetailsPage() {
               <div className="hidden lg:block space-y-4 pt-6">
                 <label className="text-sm font-bold text-brown uppercase tracking-widest">Quantity</label>
                 <div className="flex items-center gap-4">
-                  <div className="flex items-center bg-cream-highlight rounded-2xl p-1 shadow-sm border border-border-light">
+                  <div className="flex items-center bg-cream-highlight rounded-2xl p-1 shadow-sm border border-border">
                     <Button
+                      type="button"
                       variant="ghost"
                       size="icon"
-                      onClick={() => setQuantity(prev => Math.max(1, prev - 1))}
-                      className="rounded-xl h-11 w-11 hover:bg-white"
+                      aria-label="Decrease quantity"
+                      disabled={quantity <= 1 || product.stock <= 0}
+                      onClick={() => setQuantity((prev) => Math.max(1, prev - 1))}
+                      className="rounded-xl h-11 w-11 hover:bg-surface-elevated"
                     >
                       <Minus className="w-4 h-4" />
                     </Button>
-                    <span className="w-12 text-center font-bold text-brown">{quantity}</span>
+                    <span className="w-12 text-center font-bold text-brown">{product.stock > 0 ? quantity : 0}</span>
                     <Button
+                      type="button"
                       variant="ghost"
                       size="icon"
-                      onClick={() => setQuantity(prev => prev + 1)}
-                      className="rounded-xl h-11 w-11 hover:bg-white"
+                      aria-label="Increase quantity"
+                      disabled={product.stock <= 0 || quantity >= product.stock}
+                      onClick={() => setQuantity((prev) => Math.min(product.stock, prev + 1))}
+                      className="rounded-xl h-11 w-11 hover:bg-surface-elevated"
                     >
                       <Plus className="w-4 h-4" />
                     </Button>
@@ -298,19 +325,23 @@ export default function ProductDetailsPage() {
               {/* Actions - Desktop only */}
               <div className="hidden lg:flex gap-4 pt-8">
                 <Button
+                  type="button"
                   onClick={handleAddToCart}
-                  className="flex-1 h-14 rounded-2xl bg-sage hover:bg-brown text-white font-bold text-lg shadow-lg transition-all active:scale-[0.98] gap-3"
+                  disabled={product.stock <= 0}
+                  className="flex-1 h-14 rounded-2xl bg-sage hover:bg-brown text-cream font-bold text-lg shadow-lg transition-colors gap-3 disabled:opacity-50"
                 >
                   <ShoppingCart className="w-5 h-5" />
-                  Add to Cart
+                  {product.stock > 0 ? 'Add to Cart' : 'Sold Out'}
                 </Button>
                 <Button
+                  type="button"
                   variant="outline"
+                  aria-label={isInWishlist(product._id) ? 'Remove from wishlist' : 'Add to wishlist'}
                   onClick={handleToggleWishlist}
-                  className={`w-14 h-14 rounded-2xl border-border-light shadow-sm transition-all ${isInWishlist(product._id) ? 'bg-red-50 text-red-500 border-red-100' : 'hover:bg-cream-highlight'
+                  className={`w-14 h-14 rounded-2xl border-border shadow-sm transition-colors ${isInWishlist(product._id) ? 'bg-destructive-bg text-destructive border-destructive/20' : 'hover:bg-cream-highlight'
                     }`}
                 >
-                  <Heart className={`w-6 h-6 ${isInWishlist(product._id) ? 'fill-red-500' : ''}`} />
+                  <Heart className={`w-6 h-6 ${isInWishlist(product._id) ? 'fill-destructive' : ''}`} />
                 </Button>
               </div>
 
@@ -321,21 +352,21 @@ export default function ProductDetailsPage() {
                     <Truck className="w-5 h-5 md:w-6 h-6" />
                   </div>
                   <span className="text-[10px] md:text-xs font-bold text-brown leading-tight">Fast Delivery</span>
-                  <span className="hidden md:block text-[10px] text-muted">Within 2-3 hours</span>
+                  <span className="hidden md:block text-[10px] text-muted-foreground">Within 2-3 hours</span>
                 </div>
                 <div className="flex flex-col items-center text-center space-y-1 md:space-y-2">
-                  <div className="w-10 h-10 md:w-12 md:h-12 rounded-2xl bg-caramel/10 text-caramel flex items-center justify-center">
+                  <div className="w-10 h-10 md:w-12 md:h-12 rounded-2xl bg-caramel/10 text-caramel-text flex items-center justify-center">
                     <ShieldCheck className="w-5 h-5 md:w-6 h-6" />
                   </div>
                   <span className="text-[10px] md:text-xs font-bold text-brown leading-tight">Freshly Baked</span>
-                  <span className="hidden md:block text-[10px] text-muted">100% Organic</span>
+                  <span className="hidden md:block text-[10px] text-muted-foreground">100% Organic</span>
                 </div>
                 <div className="flex flex-col items-center text-center space-y-1 md:space-y-2">
                   <div className="w-10 h-10 md:w-12 md:h-12 rounded-2xl bg-brown/10 text-brown flex items-center justify-center">
                     <RotateCcw className="w-5 h-5 md:w-6 h-6" />
                   </div>
-                  <span className="text-[10px] md:text-xs font-bold text-brown leading-tight">Easy Returns</span>
-                  <span className="hidden md:block text-[10px] text-muted">No questions asked</span>
+                  <span className="text-xs font-bold text-brown leading-tight">Freshness Guarantee</span>
+                  <span className="hidden md:block text-xs text-muted-foreground">Replaced if damaged</span>
                 </div>
               </div>
             </div>
@@ -348,12 +379,12 @@ export default function ProductDetailsPage() {
           <details className="bg-cream-highlight/50 rounded-3xl md:rounded-[2.5rem] p-6 md:p-10 border border-border-light shadow-soft group">
             <summary className="flex items-center justify-between cursor-pointer list-none md:pointer-events-none md:mb-8">
               <div className="flex items-center gap-4">
-                <div className="w-10 h-10 md:w-12 md:h-12 rounded-2xl bg-caramel/10 text-caramel flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 md:w-12 md:h-12 rounded-2xl bg-caramel/10 text-caramel-text flex items-center justify-center shrink-0">
                   <Flame className="w-5 h-5 md:w-6 h-6" />
                 </div>
                 <h2 className="text-xl md:text-2xl font-serif text-brown">Cooking Ingredients</h2>
               </div>
-              <Plus className="w-5 h-5 text-brown/50 group-open:rotate-45 transition-transform md:hidden" />
+              <Plus className="w-5 h-5 text-muted-foreground group-open:rotate-45 transition-transform md:hidden" />
             </summary>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 md:gap-4 mt-6 md:mt-0">
               {product.ingredients?.length > 0 ? (
@@ -364,7 +395,7 @@ export default function ProductDetailsPage() {
                   </div>
                 ))
               ) : (
-                <p className="text-muted  text-xs md:text-sm">Ingredients list coming soon...</p>
+                <p className="text-muted-foreground  text-xs md:text-sm">Ingredients list coming soon...</p>
               )}
             </div>
           </details>
@@ -378,7 +409,7 @@ export default function ProductDetailsPage() {
                 </div>
                 <h2 className="text-xl md:text-2xl font-serif text-brown">Health Benefits</h2>
               </div>
-              <Plus className="w-5 h-5 text-brown/50 group-open:rotate-45 transition-transform md:hidden" />
+              <Plus className="w-5 h-5 text-muted-foreground group-open:rotate-45 transition-transform md:hidden" />
             </summary>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 md:gap-4 mt-6 md:mt-0">
               {product.healthBenefits?.length > 0 ? (
@@ -389,7 +420,7 @@ export default function ProductDetailsPage() {
                   </div>
                 ))
               ) : (
-                <p className="text-muted  text-xs md:text-sm">Health benefits coming soon...</p>
+                <p className="text-muted-foreground  text-xs md:text-sm">Health benefits coming soon...</p>
               )}
             </div>
           </details>
@@ -436,7 +467,7 @@ export default function ProductDetailsPage() {
                                 onClick={() => setEditFormData({ ...editFormData, rating: s })}
                                 className="transition-transform active:scale-90"
                               >
-                                <Star className={`w-5 h-5 ${s <= editFormData.rating ? 'fill-caramel text-caramel' : 'text-gray-200'}`} />
+                                <Star className={`w-5 h-5 ${s <= editFormData.rating ? 'fill-caramel text-caramel-text' : 'text-gray-200'}`} />
                               </button>
                             ))}
                           </div>
@@ -456,19 +487,19 @@ export default function ProductDetailsPage() {
                           <div className="flex justify-between items-start mb-2">
                             <div className="flex items-center gap-2.5">
                               <div className="w-9 h-9 rounded-full bg-cream-highlight flex items-center justify-center border border-border-light shrink-0">
-                                <User className="w-4 h-4 text-brown/40" />
+                                <User className="w-4 h-4 text-muted-foreground" />
                               </div>
                               <div>
                                 <h4 className="font-bold text-brown text-sm leading-tight">{review.userId?.name}</h4>
                                 <div className="flex gap-0.5 mt-0.5">
                                   {[1, 2, 3, 4, 5].map((s) => (
-                                    <Star key={s} className={`w-3 h-3 ${s <= review.rating ? 'fill-caramel text-caramel' : 'text-gray-200'}`} />
+                                    <Star key={s} className={`w-3 h-3 ${s <= review.rating ? 'fill-caramel text-caramel-text' : 'text-gray-200'}`} />
                                   ))}
                                 </div>
                               </div>
                             </div>
                             <div className="flex items-center gap-1.5">
-                              <span className="text-[10px] text-muted font-medium bg-background px-2 py-0.5 rounded-full border border-border-light">
+                              <span className="text-[10px] text-muted-foreground font-medium bg-background px-2 py-0.5 rounded-full border border-border-light">
                                 {new Date(review.createdAt).toLocaleDateString()}
                               </span>
                               {user?._id === review.userId?._id && (
@@ -483,7 +514,7 @@ export default function ProductDetailsPage() {
                               {(user?._id === review.userId?._id || user?.role === 'admin') && (
                                 <button
                                   onClick={() => handleDeleteReview(review._id)}
-                                  className="p-1.5 rounded-lg text-red-400 hover:bg-red-50 hover:text-red-500 transition-all"
+                                  className="p-1.5 rounded-lg text-destructive hover:bg-red-50 hover:text-red-500 transition-all"
                                   title="Delete review"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
@@ -492,7 +523,7 @@ export default function ProductDetailsPage() {
                             </div>
                           </div>
 
-                          <p className="text-muted text-sm leading-relaxed  pl-[46px]">&#8220;{review.comment}&#8221;</p>
+                          <p className="text-muted-foreground text-sm leading-relaxed  pl-[46px]">&#8220;{review.comment}&#8221;</p>
                         </>
                       )}
                     </motion.div>
@@ -500,7 +531,7 @@ export default function ProductDetailsPage() {
                 </div>
               ) : (
                 <div className="text-center py-12 bg-cream-highlight/30 rounded-2xl border border-dashed border-border-light">
-                  <p className="text-muted font-serif ">Be the first to share your experience!</p>
+                  <p className="text-muted-foreground font-serif ">Be the first to share your experience!</p>
                 </div>
               )}
             </div>
@@ -522,7 +553,7 @@ export default function ProductDetailsPage() {
                             onClick={() => setRating(s)}
                             className="transition-transform active:scale-90"
                           >
-                            <Star className={`w-7 h-7 ${s <= rating ? 'fill-caramel text-caramel' : 'text-white/20'}`} />
+                            <Star className={`w-7 h-7 ${s <= rating ? 'fill-caramel text-caramel-text' : 'text-white/20'}`} />
                           </button>
                         ))}
                       </div>
@@ -542,7 +573,7 @@ export default function ProductDetailsPage() {
                     <Button
                       type="submit"
                       disabled={submittingReview}
-                      className="w-full h-11 rounded-xl bg-caramel hover:bg-white hover:text-brown text-white font-bold transition-all shadow-lg gap-2 text-sm"
+                      className="w-full h-11 rounded-xl bg-caramel hover:bg-cream text-brown font-bold transition-colors shadow-lg gap-2 text-sm"
                     >
                       {submittingReview ? (
                         <Loader2 className="w-4 h-4 animate-spin" />
@@ -558,7 +589,7 @@ export default function ProductDetailsPage() {
                       Please sign in to share your thoughts and rate our treats.
                     </p>
                     <Link href="/login" className="block px-4">
-                      <Button className="w-full rounded-xl bg-white text-brown hover:bg-caramel hover:text-white transition-all font-bold text-sm">
+                      <Button className="w-full rounded-xl bg-white text-brown hover:bg-caramel hover:text-brown transition-all font-bold text-sm">
                         Login Now
                       </Button>
                     </Link>
@@ -574,48 +605,67 @@ export default function ProductDetailsPage() {
       <div className="fixed bottom-0 left-0 right-0 p-4 bg-white/95 backdrop-blur-md border-t border-border-light shadow-[0_-10px_40px_rgba(74,55,40,0.1)] z-[100] lg:hidden flex flex-col gap-3 animate-in slide-in-from-bottom duration-500">
         <div className="flex items-center justify-between">
           <div className="flex flex-col">
-            <span className="text-[10px] text-muted font-bold uppercase tracking-widest">Total Price</span>
+            <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-widest">Total Price</span>
             <span className="text-xl font-bold text-sage">৳{currentPrice * quantity}</span>
           </div>
 
-          <div className="flex items-center bg-cream-highlight rounded-xl p-1 shadow-inner border border-border-light">
+          <div className="flex items-center bg-cream-highlight rounded-xl p-1 shadow-inner border border-border">
             <Button
+              type="button"
               variant="ghost"
               size="icon"
-              onClick={() => setQuantity(prev => Math.max(1, prev - 1))}
-              className="rounded-lg h-8 w-8 hover:bg-white"
+              aria-label="Decrease quantity"
+              disabled={quantity <= 1 || product.stock <= 0}
+              onClick={() => setQuantity((prev) => Math.max(1, prev - 1))}
+              className="rounded-lg h-10 w-10 hover:bg-surface-elevated"
             >
-              <Minus className="w-3 h-3" />
+              <Minus className="w-3.5 h-3.5" />
             </Button>
-            <span className="w-8 text-center font-bold text-brown text-sm">{quantity}</span>
+            <span className="w-8 text-center font-bold text-brown text-sm">{product.stock > 0 ? quantity : 0}</span>
             <Button
+              type="button"
               variant="ghost"
               size="icon"
-              onClick={() => setQuantity(prev => prev + 1)}
-              className="rounded-lg h-8 w-8 hover:bg-white"
+              aria-label="Increase quantity"
+              disabled={product.stock <= 0 || quantity >= product.stock}
+              onClick={() => setQuantity((prev) => Math.min(product.stock, prev + 1))}
+              className="rounded-lg h-10 w-10 hover:bg-surface-elevated"
             >
-              <Plus className="w-3 h-3" />
+              <Plus className="w-3.5 h-3.5" />
             </Button>
           </div>
         </div>
 
         <div className="flex gap-2">
           <Button
+            type="button"
             variant="outline"
+            aria-label={isInWishlist(product._id) ? 'Remove from wishlist' : 'Add to wishlist'}
             onClick={handleToggleWishlist}
-            className={`w-12 h-12 rounded-xl border-border-light shadow-sm shrink-0 ${isInWishlist(product._id) ? 'bg-red-50 text-red-500 border-red-100' : 'bg-white'
+            className={`w-12 h-12 rounded-xl border-border shadow-sm shrink-0 ${isInWishlist(product._id) ? 'bg-destructive-bg text-destructive border-destructive/20' : 'bg-surface-elevated'
               }`}
           >
-            <Heart className={`w-5 h-5 ${isInWishlist(product._id) ? 'fill-red-500' : ''}`} />
+            <Heart className={`w-5 h-5 ${isInWishlist(product._id) ? 'fill-destructive' : ''}`} />
           </Button>
           <Button
+            type="button"
             onClick={handleAddToCart}
-            className="flex-1 h-12 rounded-xl bg-sage hover:bg-brown text-white font-bold text-base shadow-lg active:scale-95 transition-all gap-2"
+            disabled={product.stock <= 0}
+            className="flex-1 h-12 rounded-xl bg-sage hover:bg-brown text-cream font-semibold text-base shadow-lg transition-colors gap-2 disabled:opacity-50"
           >
-            <ShoppingCart className="w-4 h-4" /> Add to Cart
+            <ShoppingCart className="w-4 h-4" /> {product.stock > 0 ? 'Add to Cart' : 'Sold Out'}
           </Button>
         </div>
       </div>
+
+      <ConfirmDialog
+        open={Boolean(reviewToDelete)}
+        onOpenChange={(open) => { if (!open) setReviewToDelete(null); }}
+        title="Delete Review"
+        description="Are you sure you want to delete your review? This cannot be undone."
+        confirmLabel="Delete Review"
+        onConfirm={confirmDeleteReview}
+      />
     </div>
   );
 }
