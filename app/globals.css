@@ -1,69 +1,113 @@
 @import "tailwindcss";
 @import "shadcn/tailwind.css";
 
-@custom-variant dark (&:is(.dark *));
-
 :root {
-  /* Bakery Palette */
+  /* Core Bakery Palette (Preserved + AA-Accessible Companions) */
   --bg-cream: #FFFBF2;
   --cream-highlight: #F7F1E3;
+  --surface-elevated: #FFFFFF;
   --surface-caramel: #D4A373;
-  --accent-sage: #8A9A5B;
-  --text-brown: #4A3728;
-  --text-muted: #7D6E63;
-  --brown-hover: #5D4037;
+  --caramel-text: #8A5A2B;       /* 5.3:1 on #FFFBF2 (AA) */
+  --accent-sage: #8A9A5B;        /* decorative accents */
+  --sage-strong: #556332;        /* 6.1:1 vs #FFFFFF (AA) */
+  --text-brown: #4A3728;         /* 10.9:1 on #FFFBF2 (AAA) */
+  --text-muted: #63554A;         /* 5.8:1 on #F7F1E3, 6.3:1 on #FFFBF2 (AA) */
+  --brown-hover: #5D4037;        /* 9.3:1 vs #FFFFFF (AAA) */
   --border-light: #E0D5C1;
 
-  /* System Mapping */
+  /* Harmonized Semantic Status Tokens */
+  --success: #4F6B35;
+  --success-bg: #EEF3E6;
+  --warning: #8C5A1E;
+  --warning-bg: #FBF1E1;
+  --info: #3D5B6E;
+  --info-bg: #EAF1F5;
+  --destructive: #B9380C;        /* 5.4:1 vs #FFFFFF (AA) */
+  --destructive-bg: #FCECE6;
+
+  /* System Mapping (shadcn/ui compatible) */
   --background: var(--bg-cream);
   --foreground: var(--text-brown);
-  --card: var(--cream-highlight);
+  --card: var(--surface-elevated);
   --card-foreground: var(--text-brown);
   --popover: var(--bg-cream);
   --popover-foreground: var(--text-brown);
-  --primary: var(--accent-sage);
-  --primary-foreground: #ffffff;
+  --primary: var(--sage-strong);
+  --primary-foreground: #FFFFFF;
   --secondary: var(--surface-caramel);
-  --secondary-foreground: #ffffff;
+  --secondary-foreground: var(--text-brown);
   --muted: var(--cream-highlight);
   --muted-foreground: var(--text-muted);
   --accent: var(--cream-highlight);
   --accent-foreground: var(--text-brown);
-  --destructive: #c2410c;
-  --destructive-foreground: #ffffff;
+  --destructive-foreground: #FFFFFF;
   --border: var(--border-light);
   --input: var(--border-light);
-  --ring: var(--accent-sage);
-  
+  --ring: var(--sage-strong);
+
   --radius: 1rem; /* 16px */
-  
+
   /* Shadows */
   --shadow-soft: 0 4px 20px -2px rgba(74, 55, 40, 0.08);
   --shadow-warm: 0 10px 30px -5px rgba(74, 55, 40, 0.12);
+
+  /* Semantic Z-Index Scale */
+  --z-sticky: 40;
+  --z-nav: 50;
+  --z-drawer: 60;
+  --z-modal: 70;
+  --z-popover: 80;
+  --z-toast: 90;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+
+  /* Brand Aliases */
   --color-cream: var(--bg-cream);
   --color-cream-highlight: var(--cream-highlight);
+  --color-surface-elevated: var(--surface-elevated);
   --color-caramel: var(--surface-caramel);
-  --color-sage: var(--accent-sage);
+  --color-caramel-text: var(--caramel-text);
+  --color-sage: var(--sage-strong);
+  --color-sage-soft: var(--accent-sage);
   --color-brown: var(--text-brown);
-  --color-muted: var(--text-muted);
   --color-brown-hover: var(--brown-hover);
   --color-border-light: var(--border-light);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
 
+  /* Status Aliases */
+  --color-success: var(--success);
+  --color-success-bg: var(--success-bg);
+  --color-warning: var(--warning);
+  --color-warning-bg: var(--warning-bg);
+  --color-info: var(--info);
+  --color-info-bg: var(--info-bg);
+  --color-destructive-bg: var(--destructive-bg);
+
   --shadow-soft: var(--shadow-soft);
   --shadow-warm: var(--shadow-warm);
 
   --font-serif: var(--font-playfair);
   --font-sans: var(--font-inter);
-  
+
   --radius-xl: 16px;
   --radius-2xl: 24px;
 }
@@ -77,23 +121,44 @@ body {
 }
 
 @layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans scroll-smooth;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
   h1, h2, h3, h4, h5, h6 {
     font-family: var(--font-playfair), serif;
     font-weight: 700;
     color: var(--text-brown);
   }
+  /* Guarantee visible keyboard focus rings everywhere */
+  :focus-visible {
+    outline: 2px solid var(--sage-strong);
+    outline-offset: 2px;
+  }
+  button:not(:disabled),
+  a[href],
+  select:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
 }
 
 @layer utilities {
-  .scrollbar-hide::-webkit-scrollbar {
+  .scrollbar-hide::-webkit-scrollbar,
+  .no-scrollbar::-webkit-scrollbar {
     display: none;
   }
-  .scrollbar-hide {
+  .scrollbar-hide,
+  .no-scrollbar {
     -ms-overflow-style: none;
     scrollbar-width: none;
   }
 
-  /* Skeleton shimmer — lightweight, single sweep, no heavy pulse */
   .shimmer {
     position: relative;
     overflow: hidden;
@@ -115,8 +180,21 @@ body {
     animation: shimmer-sweep 1.6s ease-in-out infinite;
   }
   @keyframes shimmer-sweep {
-    0%   { transform: translateX(-100%); }
+    0% { transform: translateX(-100%); }
     100% { transform: translateX(100%); }
+  }
+
+  .marquee-track {
+    display: flex;
+    width: max-content;
+    animation: bakery-marquee 28s linear infinite;
+  }
+  .marquee-track:hover {
+    animation-play-state: paused;
+  }
+  @keyframes bakery-marquee {
+    0% { transform: translateX(0%); }
+    100% { transform: translateX(-50%); }
   }
 
   .custom-scrollbar::-webkit-scrollbar {
@@ -126,22 +204,24 @@ body {
     background: transparent;
   }
   .custom-scrollbar::-webkit-scrollbar-thumb {
-    background: #E0D5C1;
+    background: var(--border-light);
     border-radius: 10px;
   }
   .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-    background: #D4A373;
+    background: var(--surface-caramel);
   }
 }
 
-@layer base {
-  * {
-    @apply border-border outline-ring/50;
-  }
-  body {
-    @apply bg-background text-foreground;
-  }
+/* Honor OS reduced-motion preference globally */
+@media (prefers-reduced-motion: reduce) {
   html {
-    @apply font-sans;
+    scroll-behavior: auto;
+  }
+  .marquee-track,
+  .shimmer::after,
+  .animate-pulse,
+  .animate-ping,
+  .animate-bounce {
+    animation: none !important;
   }
 }
