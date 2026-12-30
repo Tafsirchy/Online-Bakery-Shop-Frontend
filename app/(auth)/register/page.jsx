@@ -99,8 +99,8 @@ function RegisterPageContent() {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    if (formData.password.length < 6) {
-      const msg = 'Password must be at least 6 characters long';
+    if (formData.password.length < 8) {
+      const msg = 'Password must be at least 8 characters long';
       setFormError(msg);
       toast.warning(msg);
       return;
@@ -113,13 +113,6 @@ function RegisterPageContent() {
       return;
     }
 
-    if (passwordStrength.score < 2) {
-      const msg = 'Please use a stronger password (include numbers or symbols)';
-      setFormError(msg);
-      toast.warning(msg);
-      return;
-    }
-
     try {
       const payload = {
         name: formData.name.trim(),
@@ -128,14 +121,12 @@ function RegisterPageContent() {
       };
 
       await register(payload);
-      toast.success('Account created! Welcome to the family.', {
-        icon: '🥖',
-      });
+      toast.success('Account created! Welcome to Bakery & Co.');
       router.push('/');
     } catch (err) {
-      let msg = err.response?.data?.message || err.message || 'Registration failed';
-      if (msg.includes('ECONNREFUSED') || msg.includes('querySrv')) {
-        msg = 'Database Connection Failed. Please check your MongoDB connection.';
+      let msg = err.response?.data?.message || 'Unable to create your account right now.';
+      if (msg.includes('ECONNREFUSED') || msg.includes('querySrv') || msg.includes('MongoDB') || msg.includes('Atlas')) {
+        msg = 'We are having trouble creating your account right now. Please try again shortly.';
       }
       setFormError(msg);
       toast.error(msg);
@@ -145,7 +136,7 @@ function RegisterPageContent() {
   // Prevent form flash
   if (searchParams.get('code')) {
     return (
-      <div className="flex min-h-[100dvh] w-full items-center justify-center bg-[#f8efe5]">
+      <div className="flex min-h-[100dvh] w-full items-center justify-center bg-cream">
         <div className="flex flex-col items-center gap-4">
           <div className="h-12 w-12 animate-spin rounded-full border-4 border-caramel border-t-transparent" />
           <p className="text-sm font-medium text-brown animate-pulse">Creating your account...</p>
@@ -180,7 +171,7 @@ function RegisterPageContent() {
             <div className="w-full max-w-[340px] space-y-3">
               <div className="text-center space-y-1">
                 <h1 className="text-3xl font-serif text-brown sm:text-3xl">Join Us</h1>
-                <p className="text-sm sm:text-xs text-muted tracking-tight">Create an account to start your cozy journey.</p>
+                <p className="text-sm sm:text-xs text-muted-foreground tracking-tight">Create an account to start your cozy journey.</p>
               </div>
 
               <form onSubmit={handleSubmit} className="space-y-2">
@@ -241,7 +232,7 @@ function RegisterPageContent() {
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-brown/40 hover:text-brown/70 transition-colors"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-brown/70 transition-colors"
                     >
                       {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                     </button>
@@ -283,7 +274,7 @@ function RegisterPageContent() {
                     <button
                       type="button"
                       onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-brown/40 hover:text-brown/70 transition-colors"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-brown/70 transition-colors"
                     >
                       {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                     </button>
@@ -294,7 +285,7 @@ function RegisterPageContent() {
 
                 <Button
                   type="submit"
-                  className="mt-4 sm:mt-2 min-h-[48px] sm:min-h-[44px] w-full rounded-full bg-caramel text-white hover:bg-[#c78f61] transition-all text-base sm:text-sm font-bold"
+                  className="mt-4 sm:mt-2 min-h-[48px] sm:min-h-[44px] w-full rounded-full bg-caramel text-brown hover:bg-[#c78f61] transition-all text-base sm:text-sm font-bold"
                   disabled={isLoading}
                 >
                   {isLoading ? 'Creating Account...' : 'Register'}
@@ -304,7 +295,7 @@ function RegisterPageContent() {
                   <div className="absolute inset-0 flex items-center">
                     <span className="w-full border-t border-brown/10" />
                   </div>
-                  <div className="relative flex justify-center text-xs sm:text-[10px] uppercase tracking-widest text-brown/40 bg-white px-3">
+                  <div className="relative flex justify-center text-xs sm:text-[10px] uppercase tracking-widest text-muted-foreground bg-white px-3">
                     Or sign up with
                   </div>
                 </div>
@@ -322,7 +313,7 @@ function RegisterPageContent() {
 
                 <p className="text-center text-sm sm:text-xs text-brown/70 pt-3 sm:pt-2 pb-4 sm:pb-0">
                   Already have an account?{' '}
-                  <Link href="/login" className="font-bold text-caramel hover:underline">
+                  <Link href="/login" className="font-bold text-caramel-text hover:underline">
                     Sign in
                   </Link>
                 </p>
