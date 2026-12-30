@@ -10,6 +10,7 @@ const sanitizeCartItems = (items = []) => {
       name: item?.name || 'Bakery Item',
       price: Number(item?.price || 0),
       image: item?.image || '',
+      stock: item?.stock !== undefined ? Number(item.stock) : undefined,
       quantity: Math.max(1, Math.floor(Number(item?.quantity || 1))),
     }))
     .filter((item) => isValidObjectId(item.productId) && Number.isFinite(item.price) && item.price > 0);
@@ -20,30 +21,42 @@ export const useCartStore = create(
     (set, get) => ({
       items: [],
       appliedCoupon: null,
-      
-      setAppliedCoupon: (code) => set({ appliedCoupon: code }),
-      clearAppliedCoupon: () => set({ appliedCoupon: null }),
+
+      setAppliedCoupon: (code) => {
+        const clean = code ? String(code).trim().toUpperCase() : null;
+        set({ appliedCoupon: clean });
+        if (typeof window !== 'undefined') {
+          if (clean) localStorage.setItem('appliedCoupon', clean);
+          else localStorage.removeItem('appliedCoupon');
+        }
+      },
+      clearAppliedCoupon: () => {
+        set({ appliedCoupon: null });
+        if (typeof window !== 'undefined') {
+          localStorage.removeItem('appliedCoupon');
+        }
+      },
 
       addToCart: (product, quantity = 1) => {
         const productId = String(product?._id || product?.id || '').trim();
-        if (!isValidObjectId(productId)) {
-          return false;
-        }
+        if (!isValidObjectId(productId)) return false;
+
+        const maxStock = product?.stock !== undefined ? Math.max(0, Number(product.stock)) : Infinity;
+        if (maxStock <= 0) return false;
 
         const safeQuantity = Math.max(1, Math.floor(Number(quantity || 1)));
         const unitPrice = Number(product?.discountPrice > 0 ? product.discountPrice : product?.price || 0);
-        if (!Number.isFinite(unitPrice) || unitPrice <= 0) {
-          return false;
-        }
+        if (!Number.isFinite(unitPrice) || unitPrice <= 0) return false;
 
         const currentItems = get().items;
         const existingItem = currentItems.find((item) => item.productId === productId);
 
         if (existingItem) {
+          const nextQty = Math.min(maxStock, existingItem.quantity + safeQuantity);
           set({
             items: currentItems.map((item) =>
               item.productId === productId
-                ? { ...item, quantity: item.quantity + safeQuantity }
+                ? { ...item, quantity: nextQty, stock: Number.isFinite(maxStock) ? maxStock : item.stock }
                 : item
             ),
           });
@@ -56,7 +69,8 @@ export const useCartStore = create(
                 name: product.name,
                 price: unitPrice,
                 image: product?.images?.[0] || '',
-                quantity: safeQuantity,
+                stock: Number.isFinite(maxStock) ? maxStock : undefined,
+                quantity: Math.min(maxStock, safeQuantity),
               },
             ],
           });
@@ -72,42 +86,38 @@ export const useCartStore = create(
       },
 
       updateQuantity: (productId, quantity) => {
-        if (quantity < 1) return;
+        const num = Math.floor(Number(quantity));
+        if (!Number.isFinite(num) || num < 1) return;
         set({
-          items: get().items.map((item) =>
-            item.productId === productId ? { ...item, quantity } : item
-          ),
+          items: get().items.map((item) => {
+            if (item.productId !== productId) return item;
+            const cap = item.stock !== undefined ? Math.max(1, Number(item.stock)) : Infinity;
+            return { ...item, quantity: Math.min(cap, num) };
+          }),
         });
       },
 
       removeInvalidItems: () => {
-        set({
-          items: sanitizeCartItems(get().items),
-        });
+        set({ items: sanitizeCartItems(get().items) });
       },
 
-      clearCart: () => set({ items: [] }),
-
-      getTotalItems: () => {
-        return get().items.reduce((acc, item) => acc + item.quantity, 0);
+      clearCart: () => {
+        set({ items: [], appliedCoupon: null });
+        if (typeof window !== 'undefined') {
+          localStorage.removeItem('appliedCoupon');
+        }
       },
 
-      getTotalPrice: () => {
-        return get().items.reduce((acc, item) => acc + item.price * item.quantity, 0);
-      },
+      getTotalItems: () => get().items.reduce((acc, item) => acc + item.quantity, 0),
+      getTotalPrice: () => get().items.reduce((acc, item) => acc + item.price * item.quantity, 0),
     }),
     {
       name: 'cart-storage',
       version: 2,
       migrate: (persistedState, version) => {
         if (version < 2) {
-          if (!persistedState || typeof persistedState !== 'object') {
-            return { items: [] };
-          }
-          return {
-            ...persistedState,
-            items: sanitizeCartItems(persistedState.items || []),
-          };
+          if (!persistedState || typeof persistedState !== 'object') return { items: [], appliedCoupon: null };
+          return { ...persistedState, items: sanitizeCartItems(persistedState.items || []) };
         }
         return persistedState;
       },
