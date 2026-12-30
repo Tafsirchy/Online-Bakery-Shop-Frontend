@@ -4,6 +4,8 @@ import { useState, useEffect, useMemo, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import axios from '@/lib/axios';
 import { generateInvoice } from '@/utils/generateInvoice';
+import { getOrderStatusMeta } from '@/lib/orderStatus';
+import ConfirmDialog from '@/components/shared/ConfirmDialog';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import {
@@ -102,21 +104,23 @@ function CustomerDashboardContent() {
     }
   }, [authUser]);
 
-  useEffect(() => {
-    fetchOrders();
-  }, []);
+  const [orderToCancel, setOrderToCancel] = useState(null);
 
   const fetchOrders = async () => {
     setLoading(true);
     try {
       const response = await axios.get('/orders/myorders');
-      setOrders(response.data.data);
+      setOrders(response.data.data || []);
     } catch (err) {
-      console.error(err);
+      toast.error('Unable to load your orders right now.');
     } finally {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    fetchOrders();
+  }, []);
 
   const handleUpdateProfile = async (e) => {
     e.preventDefault();
@@ -146,14 +150,19 @@ function CustomerDashboardContent() {
     }
   };
 
-  const handleCancelOrder = async (orderId) => {
-    if (!confirm('Are you sure you want to cancel this order?')) return;
+  const handleCancelOrder = (orderId) => {
+    setOrderToCancel(orderId);
+  };
+
+  const confirmCancelOrder = async () => {
+    if (!orderToCancel) return;
     setCancelLoading(true);
     try {
-      const response = await axios.put(`/orders/${orderId}/cancel`);
+      const response = await axios.put(`/orders/${orderToCancel}/cancel`);
       toast.success('Order cancelled successfully');
-      setOrders(orders.map(o => o._id === orderId ? response.data.data : o));
+      setOrders((prev) => prev.map((o) => (o._id === orderToCancel ? response.data.data : o)));
       setSelectedOrder(response.data.data);
+      setOrderToCancel(null);
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to cancel order');
     } finally {
@@ -162,24 +171,11 @@ function CustomerDashboardContent() {
   };
 
   const getStatusIcon = (status) => {
-    switch (status) {
-      case 'Pending': return <Clock className="w-4 h-4" />;
-      case 'Processing': return <Truck className="w-4 h-4" />;
-      case 'Delivered': return <CheckCircle2 className="w-4 h-4" />;
-      case 'Cancelled': return <XCircle className="w-4 h-4" />;
-      default: return <Package className="w-4 h-4" />;
-    }
+    const Icon = getOrderStatusMeta(status).icon;
+    return Icon ? <Icon className="w-4 h-4" /> : null;
   };
 
-  const getStatusColor = (status) => {
-    switch (status) {
-      case 'Pending': return 'bg-caramel/10 text-caramel border-caramel/20';
-      case 'Processing': return 'bg-sage/10 text-sage border-sage/20';
-      case 'Delivered': return 'bg-green-100 text-green-700 border-green-200';
-      case 'Cancelled': return 'bg-red-100 text-red-700 border-red-200';
-      default: return 'bg-gray-100 text-gray-700 border-gray-200';
-    }
-  };
+  const getStatusColor = (status) => getOrderStatusMeta(status).badgeClass;
 
   const stats = useMemo(() => {
     if (!orders.length) return { totalOrders: 0, totalSpent: 0, activeOrders: 0 };
@@ -211,7 +207,7 @@ function CustomerDashboardContent() {
                 Your Activity
               </div>
               <h1 className="text-3xl md:text-6xl font-serif text-brown tracking-tight leading-tight">My Orders</h1>
-              <p className="text-muted text-sm md:text-lg max-w-2xl leading-relaxed">Track your ongoing orders and view your history.</p>
+              <p className="text-muted-foreground text-sm md:text-lg max-w-2xl leading-relaxed">Track your ongoing orders and view your history.</p>
             </header>
 
             {/* Stats Section */}
@@ -221,10 +217,10 @@ function CustomerDashboardContent() {
                   <div className="hidden md:block absolute top-0 right-0 w-32 h-32 bg-cream-highlight rounded-full -mr-12 -mt-12 transition-transform group-hover:scale-110" />
                   <div className="relative z-10 space-y-2 md:space-y-6 flex flex-col items-center md:items-start">
                     <div className="w-8 h-8 md:w-14 md:h-14 bg-white rounded-lg md:rounded-2xl shadow-soft flex items-center justify-center">
-                      <ShoppingBag className="w-4 h-4 md:w-7 md:h-7 text-caramel" />
+                      <ShoppingBag className="w-4 h-4 md:w-7 md:h-7 text-caramel-text" />
                     </div>
                     <div>
-                      <p className="text-[9px] md:text-xs font-bold text-muted uppercase tracking-widest mb-0.5 md:mb-1">Orders</p>
+                      <p className="text-[9px] md:text-xs font-bold text-muted-foreground uppercase tracking-widest mb-0.5 md:mb-1">Orders</p>
                       <h3 className="text-xl md:text-5xl font-serif text-brown">{stats.totalOrders}</h3>
                     </div>
                   </div>
@@ -236,10 +232,10 @@ function CustomerDashboardContent() {
                   <div className="hidden md:block absolute top-0 right-0 w-32 h-32 bg-cream-highlight rounded-full -mr-12 -mt-12 transition-transform group-hover:scale-110" />
                   <div className="relative z-10 space-y-2 md:space-y-6 flex flex-col items-center md:items-start">
                     <div className="w-8 h-8 md:w-14 md:h-14 bg-white rounded-lg md:rounded-2xl shadow-soft flex items-center justify-center">
-                      <CreditCard className="w-4 h-4 md:w-7 md:h-7 text-caramel" />
+                      <CreditCard className="w-4 h-4 md:w-7 md:h-7 text-caramel-text" />
                     </div>
                     <div>
-                      <p className="text-[9px] md:text-xs font-bold text-muted uppercase tracking-widest mb-0.5 md:mb-1">Spent</p>
+                      <p className="text-[9px] md:text-xs font-bold text-muted-foreground uppercase tracking-widest mb-0.5 md:mb-1">Spent</p>
                       <h3 className="text-xl md:text-5xl font-serif text-brown">৳{stats.totalSpent.toFixed(0)}</h3>
                     </div>
                   </div>
@@ -251,10 +247,10 @@ function CustomerDashboardContent() {
                   <div className="hidden md:block absolute top-0 right-0 w-32 h-32 bg-cream-highlight rounded-full -mr-12 -mt-12 transition-transform group-hover:scale-110" />
                   <div className="relative z-10 space-y-2 md:space-y-6 flex flex-col items-center md:items-start">
                     <div className="w-8 h-8 md:w-14 md:h-14 bg-white rounded-lg md:rounded-2xl shadow-soft flex items-center justify-center">
-                      <Truck className="w-4 h-4 md:w-7 md:h-7 text-caramel" />
+                      <Truck className="w-4 h-4 md:w-7 md:h-7 text-caramel-text" />
                     </div>
                     <div>
-                      <p className="text-[9px] md:text-xs font-bold text-muted uppercase tracking-widest mb-0.5 md:mb-1">Active</p>
+                      <p className="text-[9px] md:text-xs font-bold text-muted-foreground uppercase tracking-widest mb-0.5 md:mb-1">Active</p>
                       <h3 className="text-xl md:text-5xl font-serif text-brown">{stats.activeOrders}</h3>
                     </div>
                   </div>
@@ -266,10 +262,10 @@ function CustomerDashboardContent() {
             <section className="space-y-6 md:space-y-8">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <h2 className="text-2xl md:text-3xl font-serif text-brown flex items-center gap-3">
-                  <ClipboardList className="w-6 h-6 md:w-8 md:h-8 text-caramel" />
+                  <ClipboardList className="w-6 h-6 md:w-8 md:h-8 text-caramel-text" />
                   Order History
                 </h2>
-                <div className="text-[10px] font-bold text-muted uppercase tracking-widest bg-white px-4 py-2 rounded-full border border-brown/5 shadow-sm self-start">
+                <div className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest bg-white px-4 py-2 rounded-full border border-brown/5 shadow-sm self-start">
                   {orders.length} {orders.length === 1 ? 'Order' : 'Orders'} Total
                 </div>
               </div>
@@ -288,10 +284,10 @@ function CustomerDashboardContent() {
                       <div key={order._id} className="bg-white rounded-2xl p-5 border border-brown/5 shadow-soft space-y-4">
                         <div className="flex justify-between items-start">
                           <div className="space-y-1">
-                            <span className="font-mono text-[10px] font-bold text-brown/40 bg-cream-highlight px-2 py-1 rounded border border-brown/5">
+                            <span className="font-mono text-[10px] font-bold text-muted-foreground bg-cream-highlight px-2 py-1 rounded border border-brown/5">
                               #{order.trackingId}
                             </span>
-                            <p className="text-[10px] text-muted font-medium pt-1">
+                            <p className="text-[10px] text-muted-foreground font-medium pt-1">
                               {new Date(order.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
                             </p>
                           </div>
@@ -302,7 +298,7 @@ function CustomerDashboardContent() {
 
                         <div className="flex items-center justify-between pt-2 border-t border-brown/5">
                           <div className="space-y-0.5">
-                            <p className="text-[10px] text-muted font-bold uppercase tracking-widest">Total Amount</p>
+                            <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-widest">Total Amount</p>
                             <p className="text-xl font-serif text-brown font-black">৳{order.finalPrice.toFixed(0)}</p>
                           </div>
                           <div className="flex gap-2">
@@ -318,7 +314,7 @@ function CustomerDashboardContent() {
                               variant="ghost"
                               size="icon"
                               onClick={() => generateInvoice(order)}
-                              className="h-10 w-10 rounded-xl hover:bg-cream-highlight text-muted"
+                              className="h-10 w-10 rounded-xl hover:bg-cream-highlight text-muted-foreground"
                             >
                               <Download className="w-4 h-4" />
                             </Button>
@@ -345,14 +341,14 @@ function CustomerDashboardContent() {
                         {orders.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage).map((order) => (
                           <TableRow key={order._id} className="hover:bg-brown/[0.01] border-brown/5 transition-colors">
                             <TableCell className="py-6 px-10">
-                              <span className="font-mono text-xs font-bold text-brown/60 bg-cream-highlight px-3 py-1.5 rounded-lg border border-brown/5">
+                              <span className="font-mono text-xs font-bold text-muted-foreground bg-cream-highlight px-3 py-1.5 rounded-lg border border-brown/5">
                                 #{order.trackingId}
                               </span>
                             </TableCell>
-                            <TableCell className="py-6 font-medium text-muted">
+                            <TableCell className="py-6 font-medium text-muted-foreground">
                               {new Date(order.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
                             </TableCell>
-                            <TableCell className="py-6 text-center font-medium text-muted">
+                            <TableCell className="py-6 text-center font-medium text-muted-foreground">
                               {order.products.length} {order.products.length === 1 ? 'Item' : 'Items'}
                             </TableCell>
                             <TableCell className="py-6 text-center">
@@ -379,7 +375,7 @@ function CustomerDashboardContent() {
                                   variant="ghost"
                                   size="icon"
                                   onClick={() => generateInvoice(order)}
-                                  className="rounded-full hover:bg-cream-highlight text-muted"
+                                  className="rounded-full hover:bg-cream-highlight text-muted-foreground"
                                 >
                                   <Download className="w-4 h-4" />
                                 </Button>
@@ -404,10 +400,10 @@ function CustomerDashboardContent() {
               ) : (
                 <div className="text-center py-16 md:py-24 bg-white rounded-[2rem] md:rounded-[3rem] border border-brown/5 shadow-soft flex flex-col items-center p-6">
                   <div className="w-16 h-16 md:w-24 md:h-24 bg-cream-highlight rounded-full flex items-center justify-center mb-6 md:mb-8">
-                    <Package className="w-8 h-8 md:w-10 md:h-10 text-caramel/50" />
+                    <Package className="w-8 h-8 md:w-10 md:h-10 text-caramel-text/50" />
                   </div>
                   <h3 className="text-2xl md:text-3xl font-serif text-brown mb-3">No orders yet</h3>
-                  <p className="text-muted max-w-md mx-auto mb-8 text-sm md:text-lg">Your history is empty. Time to treat yourself!</p>
+                  <p className="text-muted-foreground max-w-md mx-auto mb-8 text-sm md:text-lg">Your history is empty. Time to treat yourself!</p>
                   <Button onClick={() => window.location.href = '/shop'} className="w-full sm:w-auto rounded-xl bg-sage hover:bg-brown h-12 md:h-14 px-10 text-white font-bold transition-all">
                     Browse Shop
                   </Button>
@@ -432,13 +428,13 @@ function CustomerDashboardContent() {
                 </span>
               </div>
               <div>
-                <p className="text-[10px] font-bold text-muted uppercase tracking-widest mb-1">
+                <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest mb-1">
                   {authUser?.role || 'Customer'} Account
                 </p>
                 <h1 className="text-3xl md:text-4xl font-serif text-brown tracking-tight leading-tight">
                   {authUser?.name?.split(' ')[0] || 'Profile'}
                 </h1>
-                <p className="text-muted text-xs md:text-sm mt-1">{authUser?.email}</p>
+                <p className="text-muted-foreground text-xs md:text-sm mt-1">{authUser?.email}</p>
               </div>
             </header>
 
@@ -447,12 +443,12 @@ function CustomerDashboardContent() {
               <Card className="rounded-3xl border-none shadow-soft bg-white">
                 <CardContent className="p-6 md:p-8">
                   <h2 className="text-xl md:text-2xl font-serif text-brown mb-6 flex items-center gap-2">
-                    <User className="w-5 h-5 md:w-6 md:h-6 text-caramel" />
+                    <User className="w-5 h-5 md:w-6 md:h-6 text-caramel-text" />
                     Details
                   </h2>
                   <form id="profile-form" onSubmit={handleUpdateProfile} className="space-y-4 md:space-y-5">
                     <div className="space-y-1.5">
-                      <Label className="text-xs uppercase font-bold text-brown/60 tracking-widest">Full Name</Label>
+                      <Label className="text-xs uppercase font-bold text-muted-foreground tracking-widest">Full Name</Label>
                       <Input
                         required
                         className="h-12 rounded-xl bg-background border-brown/5"
@@ -461,7 +457,7 @@ function CustomerDashboardContent() {
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label className="text-xs uppercase font-bold text-brown/60 tracking-widest">Email (Read Only)</Label>
+                      <Label className="text-xs uppercase font-bold text-muted-foreground tracking-widest">Email (Read Only)</Label>
                       <Input
                         readOnly
                         className="h-12 rounded-xl bg-gray-50 border-brown/5 opacity-70"
@@ -469,7 +465,7 @@ function CustomerDashboardContent() {
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label className="text-xs uppercase font-bold text-brown/60 tracking-widest">Phone</Label>
+                      <Label className="text-xs uppercase font-bold text-muted-foreground tracking-widest">Phone</Label>
                       <Input
                         className="h-12 rounded-xl bg-background border-brown/5"
                         value={profileData.phone}
@@ -477,7 +473,7 @@ function CustomerDashboardContent() {
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="address" className="text-xs uppercase font-bold text-brown/60 tracking-widest">Address</Label>
+                      <Label htmlFor="address" className="text-xs uppercase font-bold text-muted-foreground tracking-widest">Address</Label>
                       <textarea
                         id="address"
                         aria-label="Delivery Address"
@@ -488,7 +484,7 @@ function CustomerDashboardContent() {
                     </div>
                     <Button
                       type="submit"
-                      className={`hidden sm:flex w-full h-12 rounded-xl font-bold transition-all ${isProfileChanged && !profileLoading ? 'bg-sage text-white' : 'bg-gray-100 text-gray-400'
+                      className={`hidden sm:flex w-full h-12 rounded-xl font-bold transition-all ${isProfileChanged && !profileLoading ? 'bg-sage text-white' : 'bg-cream-highlight text-muted-foreground'
                         }`}
                       disabled={!isProfileChanged || profileLoading}
                     >
@@ -509,7 +505,7 @@ function CustomerDashboardContent() {
                     <span className="flex items-center gap-2 font-bold text-brown text-sm">
                       <Settings className="w-4 h-4 text-sage" /> Change Password
                     </span>
-                    <ChevronDown className={`w-4 h-4 text-muted transition-transform ${showSecurity ? 'rotate-180' : ''}`} />
+                    <ChevronDown className={`w-4 h-4 text-muted-foreground transition-transform ${showSecurity ? 'rotate-180' : ''}`} />
                   </button>
                 </div>
 
@@ -522,7 +518,7 @@ function CustomerDashboardContent() {
                       </h2>
                       <form onSubmit={handleUpdatePassword} className="space-y-4 md:space-y-5">
                         <div className="space-y-1.5">
-                          <Label className="text-xs uppercase font-bold text-brown/60 tracking-widest">Current Password</Label>
+                          <Label className="text-xs uppercase font-bold text-muted-foreground tracking-widest">Current Password</Label>
                           <Input
                             type="password"
                             required
@@ -532,7 +528,7 @@ function CustomerDashboardContent() {
                           />
                         </div>
                         <div className="space-y-1.5">
-                          <Label className="text-xs uppercase font-bold text-brown/60 tracking-widest">New Password</Label>
+                          <Label className="text-xs uppercase font-bold text-muted-foreground tracking-widest">New Password</Label>
                           <Input
                             type="password"
                             required
@@ -544,7 +540,7 @@ function CustomerDashboardContent() {
                         </div>
                         <Button
                           type="submit"
-                          className={`w-full h-12 rounded-xl font-bold transition-all ${isPasswordReady && !passwordLoading ? 'bg-caramel text-white' : 'bg-gray-100 text-gray-400'
+                          className={`w-full h-12 rounded-xl font-bold transition-all ${isPasswordReady && !passwordLoading ? 'bg-caramel text-brown' : 'bg-cream-highlight text-muted-foreground'
                             }`}
                           disabled={!isPasswordReady || passwordLoading}
                         >
@@ -564,7 +560,7 @@ function CustomerDashboardContent() {
                 form="profile-form"
                 className={`w-full h-14 rounded-2xl font-bold text-sm transition-all ${isProfileChanged && !profileLoading
                     ? 'bg-sage text-white shadow-lg shadow-sage/20'
-                    : 'bg-gray-100 text-gray-400'
+                    : 'bg-cream-highlight text-muted-foreground'
                   }`}
                 disabled={!isProfileChanged || profileLoading}
               >
@@ -582,17 +578,17 @@ function CustomerDashboardContent() {
             <div className="bg-white">
               <div className="p-6 md:p-8 bg-cream-highlight border-b border-brown/5 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 relative">
                 <div>
-                  <h3 className="text-[10px] font-bold text-muted uppercase tracking-wider mb-1">Order Tracker</h3>
+                  <h3 className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1">Order Tracker</h3>
                   <p className="text-xl md:text-2xl font-serif text-brown uppercase pr-8 sm:pr-0">#{selectedOrder.trackingId}</p>
                 </div>
                 <div className="sm:text-right pr-8 sm:pr-10">
-                  <h3 className="text-[10px] font-bold text-muted uppercase tracking-wider mb-1">Date Placed</h3>
+                  <h3 className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1">Date Placed</h3>
                   <p className="text-sm md:text-lg font-medium text-brown">
                     {new Date(selectedOrder.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
                   </p>
                 </div>
                 <DialogClose asChild>
-                  <Button variant="ghost" className="absolute top-4 right-4 h-10 w-10 p-0 rounded-full text-brown/50 hover:text-brown hover:bg-brown/5 transition-colors">
+                  <Button variant="ghost" className="absolute top-4 right-4 h-10 w-10 p-0 rounded-full text-muted-foreground hover:text-brown hover:bg-brown/5 transition-colors">
                     <X className="w-5 h-5" />
                   </Button>
                 </DialogClose>
@@ -605,7 +601,7 @@ function CustomerDashboardContent() {
                       <XCircle className="w-8 h-8 md:w-10 md:h-10 text-red-500" />
                     </div>
                     <h3 className="text-xl md:text-2xl font-serif text-red-600">Order Cancelled</h3>
-                    <p className="text-muted text-sm ">This order is no longer being processed.</p>
+                    <p className="text-muted-foreground text-sm ">This order is no longer being processed.</p>
                   </div>
                 ) : (
                   <div className="space-y-10">
@@ -642,7 +638,7 @@ function CustomerDashboardContent() {
                               <p className={`text-xs font-bold uppercase tracking-widest ${isCurrent ? 'text-sage' : (isCompleted ? 'text-brown' : 'text-brown/20')}`}>
                                 {stage}
                               </p>
-                              {isCurrent && <p className="text-[9px] text-muted  mt-0.5">In Progress...</p>}
+                              {isCurrent && <p className="text-[9px] text-muted-foreground  mt-0.5">In Progress...</p>}
                             </div>
                             {isCompleted && !isCurrent && <CheckCircle2 className="w-4 h-4 text-sage mt-3 shrink-0 lg:hidden" />}
                           </div>
@@ -674,7 +670,7 @@ function CustomerDashboardContent() {
                         <p className="text-[10px] font-bold text-red-500/60 uppercase tracking-widest ">
                           Closed
                         </p>
-                        <p className="text-[8px] text-muted">12hr limit passed</p>
+                        <p className="text-[8px] text-muted-foreground">12hr limit passed</p>
                       </div>
                     )
                   )}
@@ -684,6 +680,16 @@ function CustomerDashboardContent() {
           )}
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={Boolean(orderToCancel)}
+        onOpenChange={(open) => { if (!open) setOrderToCancel(null); }}
+        title="Cancel Order?"
+        description="Are you sure you want to cancel this order? Reserved items will be returned to stock."
+        confirmLabel="Cancel Order"
+        isLoading={cancelLoading}
+        onConfirm={confirmCancelOrder}
+      />
     </div>
   );
 }
