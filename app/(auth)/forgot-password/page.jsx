@@ -47,12 +47,12 @@ export default function ForgotPasswordPage() {
         className="relative w-full max-w-[400px] bg-white rounded-3xl p-8 shadow-xl border border-brown/10 text-center space-y-6"
       >
         <div className="mx-auto w-16 h-16 bg-caramel/10 rounded-2xl flex items-center justify-center">
-          <KeyRound className="h-8 w-8 text-caramel" />
+          <KeyRound className="h-8 w-8 text-caramel-text" />
         </div>
 
         <div className="space-y-2">
           <h1 className="text-3xl font-serif text-brown">Forgot Password?</h1>
-          <p className="text-sm text-brown/60">No worries! Enter your email and we'll send you a link to reset your password.</p>
+          <p className="text-sm text-muted-foreground">No worries! Enter your email and we&apos;ll send you a link to reset your password.</p>
         </div>
 
         {!isSent ? (
@@ -60,7 +60,7 @@ export default function ForgotPasswordPage() {
             <div className="space-y-1 text-left">
               <Label htmlFor="email" className="text-xs text-brown/80 ml-2">Email Address</Label>
               <div className="relative">
-                <Mail className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-brown/40" />
+                <Mail className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
                   id="email"
                   type="email"
@@ -75,7 +75,7 @@ export default function ForgotPasswordPage() {
 
             <Button
               type="submit"
-              className="h-12 w-full rounded-full bg-caramel text-white hover:bg-[#c78f61] transition-all font-semibold"
+              className="h-12 w-full rounded-full bg-brown text-cream hover:bg-brown-hover transition-colors font-semibold"
               disabled={isLoading}
             >
               {isLoading ? 'Sending Link...' : 'Send Reset Link'}
@@ -83,21 +83,21 @@ export default function ForgotPasswordPage() {
           </form>
         ) : (
           <div className="py-4 space-y-4">
-            <div className="p-4 bg-green-50 border border-green-100 rounded-2xl text-green-700 text-sm">
-              We've sent a password reset link to <span className="font-bold">{email}</span>. Please check your inbox.
+            <div className="p-4 bg-success-bg border border-success/20 rounded-2xl text-success text-sm">
+              We&apos;ve sent a password reset link to <span className="font-bold">{email}</span> if an account exists. Please check your inbox.
             </div>
             <Button
               variant="outline"
               onClick={() => setIsSent(false)}
-              className="w-full rounded-full border-caramel/30 text-caramel hover:bg-caramel/5"
+              className="w-full rounded-full border-caramel/30 text-caramel-text hover:bg-caramel/5"
             >
               Try another email
             </Button>
           </div>
         )}
 
-        <p className="text-xs text-brown/50 ">
-          Remember your password? <Link href="/login" className="text-caramel font-bold hover:underline">Sign In</Link>
+        <p className="text-xs text-muted-foreground ">
+          Remember your password? <Link href="/login" className="text-caramel-text font-bold hover:underline">Sign In</Link>
         </p>
       </motion.div>
     </div>
