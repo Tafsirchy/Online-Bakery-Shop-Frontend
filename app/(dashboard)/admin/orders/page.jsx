@@ -40,6 +40,8 @@ import {
 } from '@/components/ui/dialog';
 import { toast } from 'react-toastify';
 import Pagination from '@/components/shared/Pagination';
+import ConfirmDialog from '@/components/shared/ConfirmDialog';
+import { getOrderStatusMeta } from '@/lib/orderStatus';
 
 export default function AdminOrders() {
   const [orders, setOrders] = useState([]);
@@ -47,6 +49,7 @@ export default function AdminOrders() {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const [orderToDelete, setOrderToDelete] = useState(null);
 
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1);
@@ -55,7 +58,7 @@ export default function AdminOrders() {
   const fetchOrders = async () => {
     try {
       const response = await axios.get('/orders');
-      setOrders(response.data.data);
+      setOrders(response.data.data || []);
     } catch (err) {
       console.error(err);
       toast.error('Failed to fetch orders');
@@ -74,43 +77,32 @@ export default function AdminOrders() {
       toast.success(`Order status updated to ${newStatus}`);
       fetchOrders();
     } catch (err) {
-      toast.error('Failed to update status');
+      toast.error(err.response?.data?.message || 'Failed to update status');
     }
   };
 
-  const handleDeleteOrder = async (orderId) => {
-    if (!confirm('Are you sure you want to delete this order?')) return;
+  const handleDeleteOrder = (orderId) => {
+    setOrderToDelete(orderId);
+  };
 
+  const confirmDeleteOrder = async () => {
+    if (!orderToDelete) return;
     try {
-      await axios.delete(`/orders/${orderId}`);
+      await axios.delete(`/orders/${orderToDelete}`);
       toast.success('Order deleted');
+      setOrderToDelete(null);
       fetchOrders();
     } catch (err) {
-      toast.error('Failed to delete order');
+      toast.error(err.response?.data?.message || 'Failed to delete order');
     }
   };
 
   const getStatusIcon = (status) => {
-    switch (status) {
-      case 'Pending': return <Clock className="w-4 h-4" />;
-      case 'Processing': return <Box className="w-4 h-4" />;
-      case 'Shipped': return <Truck className="w-4 h-4" />;
-      case 'Delivered': return <CheckCircle2 className="w-4 h-4" />;
-      case 'Cancelled': return <XCircle className="w-4 h-4" />;
-      default: return null;
-    }
+    const Icon = getOrderStatusMeta(status).icon;
+    return Icon ? <Icon className="w-4 h-4" /> : null;
   };
 
-  const getStatusColor = (status) => {
-    switch (status) {
-      case 'Pending': return 'bg-amber-100 text-amber-700 border-amber-200';
-      case 'Processing': return 'bg-blue-100 text-blue-700 border-blue-200';
-      case 'Shipped': return 'bg-purple-100 text-purple-700 border-purple-200';
-      case 'Delivered': return 'bg-emerald-100 text-emerald-700 border-emerald-200';
-      case 'Cancelled': return 'bg-red-100 text-red-700 border-red-200';
-      default: return 'bg-gray-100 text-gray-700';
-    }
-  };
+  const getStatusColor = (status) => getOrderStatusMeta(status).badgeClass;
 
   const filteredOrders = orders.filter(order =>
     order.trackingId?.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -123,15 +115,18 @@ export default function AdminOrders() {
         <header className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <div className="space-y-0.5">
             <h1 className="text-2xl md:text-3xl font-serif text-brown font-bold">Orders Management</h1>
-            <p className="text-muted text-xs md:text-sm">Tracking {orders.length} orders from your hungry customers</p>
+            <p className="text-muted-foreground text-xs md:text-sm">Tracking {orders.length} orders from your hungry customers</p>
           </div>
 
           <div className="relative w-full sm:w-80">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <Input
               placeholder="Search ID or Customer..."
               value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
+              onChange={(e) => {
+                setSearchTerm(e.target.value);
+                setCurrentPage(1);
+              }}
               className="pl-10 h-11 rounded-xl border-brown/10 bg-white"
             />
           </div>
@@ -140,7 +135,7 @@ export default function AdminOrders() {
         {loading ? (
           <div className="flex flex-col items-center justify-center h-64 bg-cream-highlight/30 rounded-3xl border border-dashed border-brown/10">
             <Loader2 className="w-8 h-8 text-sage animate-spin mb-4" />
-            <p className="text-muted font-serif  text-sm">Gathering bake orders...</p>
+            <p className="text-muted-foreground font-serif  text-sm">Gathering bake orders...</p>
           </div>
         ) : (
           <>
@@ -152,10 +147,10 @@ export default function AdminOrders() {
                     <div className="space-y-1">
                       <div className="flex items-center gap-2">
                         <ShoppingBag className="w-3.5 h-3.5 text-caramel" />
-                        <span className="font-mono text-[10px] text-muted font-bold tracking-tight uppercase">#{order.trackingId}</span>
+                        <span className="font-mono text-[10px] text-muted-foreground font-bold tracking-tight uppercase">#{order.trackingId}</span>
                       </div>
                       <h4 className="font-serif text-brown font-bold text-lg">{order.userId?.name || 'Guest'}</h4>
-                      <p className="text-[10px] text-muted">{new Date(order.createdAt).toLocaleString()}</p>
+                      <p className="text-[10px] text-muted-foreground">{new Date(order.createdAt).toLocaleString()}</p>
                     </div>
                     <div className="text-right">
                       <p className="text-sage font-bold text-lg">৳{Number(order.finalPrice).toFixed(0)}</p>
@@ -203,7 +198,7 @@ export default function AdminOrders() {
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="h-11 w-11 rounded-xl text-muted hover:text-red-500 hover:bg-red-50 border border-transparent hover:border-red-100"
+                        className="h-11 w-11 rounded-xl text-muted-foreground hover:text-red-500 hover:bg-red-50 border border-transparent hover:border-red-100"
                         onClick={() => handleDeleteOrder(order._id)}
                       >
                         <Trash2 className="w-4 h-4" />
@@ -230,12 +225,12 @@ export default function AdminOrders() {
                 <TableBody>
                   {filteredOrders.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage).map((order) => (
                     <TableRow key={order._id} className="hover:bg-brown/[0.01] border-brown/5 transition-colors">
-                      <TableCell className="font-mono text-[10px] text-muted font-bold">
+                      <TableCell className="font-mono text-[10px] text-muted-foreground font-bold">
                         {order.trackingId}
                       </TableCell>
                       <TableCell>
                         <div className="font-bold text-brown font-serif">{order.userId?.name || 'Guest'}</div>
-                        <div className="text-[10px] text-muted">{new Date(order.createdAt).toLocaleString()}</div>
+                        <div className="text-[10px] text-muted-foreground">{new Date(order.createdAt).toLocaleString()}</div>
                       </TableCell>
                       <TableCell className="font-bold text-sage">
                         ৳{Number(order.finalPrice).toFixed(2)}
@@ -270,7 +265,7 @@ export default function AdminOrders() {
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="h-10 w-10 rounded-xl text-muted hover:text-sage hover:bg-sage/10"
+                          className="h-10 w-10 rounded-xl text-muted-foreground hover:text-sage hover:bg-sage/10"
                           onClick={() => {
                             setSelectedOrder(order);
                             setDetailsOpen(true);
@@ -281,7 +276,7 @@ export default function AdminOrders() {
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="h-10 w-10 rounded-xl text-muted hover:text-red-500 hover:bg-red-50"
+                          className="h-10 w-10 rounded-xl text-muted-foreground hover:text-red-500 hover:bg-red-50"
                           onClick={() => handleDeleteOrder(order._id)}
                         >
                           <Trash2 className="w-4 h-4" />
@@ -334,16 +329,16 @@ export default function AdminOrders() {
                 <div className="p-4 md:p-8 overflow-y-auto custom-scrollbar space-y-6 md:space-y-8 bg-white/40 backdrop-blur-md">
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6 bg-white p-5 md:p-6 rounded-2xl border border-brown/5 shadow-sm">
                     <div className="space-y-2">
-                      <div className="flex items-center gap-2 text-[9px] text-muted font-bold uppercase tracking-widest">
+                      <div className="flex items-center gap-2 text-[9px] text-muted-foreground font-bold uppercase tracking-widest">
                         <User className="w-3 h-3 text-caramel" />
                         Customer
                       </div>
                       <p className="font-serif font-bold text-brown text-lg">{selectedOrder.userId?.name || 'Guest'}</p>
-                      <p className="text-[10px] text-muted">{new Date(selectedOrder.createdAt).toLocaleString()}</p>
+                      <p className="text-[10px] text-muted-foreground">{new Date(selectedOrder.createdAt).toLocaleString()}</p>
                     </div>
 
                     <div className="space-y-2">
-                      <div className="flex items-center gap-2 text-[9px] text-muted font-bold uppercase tracking-widest">
+                      <div className="flex items-center gap-2 text-[9px] text-muted-foreground font-bold uppercase tracking-widest">
                         <CreditCard className="w-3 h-3 text-sage" />
                         Payment
                       </div>
@@ -355,11 +350,11 @@ export default function AdminOrders() {
                     </div>
 
                     <div className="space-y-2">
-                      <div className="flex items-center gap-2 text-[9px] text-muted font-bold uppercase tracking-widest">
+                      <div className="flex items-center gap-2 text-[9px] text-muted-foreground font-bold uppercase tracking-widest">
                         <Truck className="w-3 h-3 text-caramel" />
                         Shipping
                       </div>
-                      <p className="text-xs text-muted leading-relaxed">
+                      <p className="text-xs text-muted-foreground leading-relaxed">
                         {typeof selectedOrder.shippingAddress === 'object'
                           ? `${selectedOrder.shippingAddress.street}, ${selectedOrder.shippingAddress.city}, ${selectedOrder.shippingAddress.zipCode}`
                           : selectedOrder.shippingAddress}
@@ -385,7 +380,7 @@ export default function AdminOrders() {
                               </div>
                               <div className="min-w-0">
                                 <p className="font-bold text-brown font-serif truncate text-sm">{item.name}</p>
-                                <p className="text-[10px] text-muted font-bold">{item.quantity} × ৳{item.price}</p>
+                                <p className="text-[10px] text-muted-foreground font-bold">{item.quantity} × ৳{item.price}</p>
                               </div>
                             </div>
                             <p className="font-bold text-sage text-sm">৳{(item.quantity * item.price).toFixed(0)}</p>
@@ -421,7 +416,7 @@ export default function AdminOrders() {
                           <span className="text-xl md:text-2xl text-caramel font-serif">৳{Number(selectedOrder.finalPrice).toFixed(0)}</span>
                         </div>
                         <div className="pt-2">
-                          <div className="w-full py-2 bg-white/10 rounded-xl text-center text-[8px] uppercase tracking-widest font-bold text-white/40 border border-white/5">
+                          <div className="w-full py-2 bg-cream/10 rounded-xl text-center text-xs font-semibold text-cream/85 border border-cream/15">
                             via {selectedOrder.paymentMethod}
                           </div>
                         </div>
@@ -433,6 +428,15 @@ export default function AdminOrders() {
             )}
           </DialogContent>
         </Dialog>
+
+        <ConfirmDialog
+          open={Boolean(orderToDelete)}
+          onOpenChange={(open) => { if (!open) setOrderToDelete(null); }}
+          title="Delete Order"
+          description="Are you sure you want to delete this order? If it is not yet delivered, reserved inventory will be restored."
+          confirmLabel="Delete Order"
+          onConfirm={confirmDeleteOrder}
+        />
       </div>
     </div>
   );
