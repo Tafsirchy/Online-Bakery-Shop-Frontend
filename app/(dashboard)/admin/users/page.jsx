@@ -25,13 +25,16 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { toast } from 'react-toastify';
 import Pagination from '@/components/shared/Pagination';
-
+import ConfirmDialog from '@/components/shared/ConfirmDialog';
+import { useAuthStore } from '@/store/useAuthStore';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 export default function AdminUsers() {
+  const { user: currentUser } = useAuthStore();
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
+  const [userToDelete, setUserToDelete] = useState(null);
 
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1);
@@ -40,10 +43,10 @@ export default function AdminUsers() {
   const fetchUsers = async () => {
     try {
       const response = await axios.get('/auth/users');
-      setUsers(response.data.data);
+      setUsers(response.data.data || []);
     } catch (err) {
       console.error(err);
-      toast.error('Failed to fetch users');
+      toast.error(err.response?.data?.message || 'Failed to fetch users');
     } finally {
       setLoading(false);
     }
@@ -54,32 +57,44 @@ export default function AdminUsers() {
   }, []);
 
   const handleRoleChange = async (userId, newRole) => {
+    if (String(userId) === String(currentUser?.id || currentUser?._id)) {
+      toast.warning('You cannot change your own role.');
+      return;
+    }
     try {
       await axios.put(`/auth/users/${userId}/role`, { role: newRole });
       toast.success(`User role updated to ${newRole}`);
       fetchUsers();
     } catch (err) {
-      toast.error('Failed to update role');
+      toast.error(err.response?.data?.message || 'Failed to update role');
     }
   };
 
-  const handleDeleteUser = async (userId) => {
-    if (!confirm('Are you sure you want to delete this user? This action cannot be undone.')) return;
+  const handleDeleteUser = (userId) => {
+    if (String(userId) === String(currentUser?.id || currentUser?._id)) {
+      toast.warning('You cannot delete your own account.');
+      return;
+    }
+    setUserToDelete(userId);
+  };
 
+  const confirmDeleteUser = async () => {
+    if (!userToDelete) return;
     try {
-      await axios.delete(`/auth/users/${userId}`);
+      await axios.delete(`/auth/users/${userToDelete}`);
       toast.success('User deleted successfully');
+      setUserToDelete(null);
       fetchUsers();
     } catch (err) {
-      toast.error('Failed to delete user');
+      toast.error(err.response?.data?.message || 'Failed to delete user');
     }
   };
 
   const getRoleBadgeColor = (role) => {
     switch (role) {
       case 'admin': return 'bg-sage text-white border-transparent shadow-sm';
-      case 'manager': return 'bg-caramel text-white border-transparent shadow-sm';
-      default: return 'text-muted border-border-light bg-cream-highlight';
+      case 'manager': return 'bg-caramel text-brown border-transparent shadow-sm';
+      default: return 'text-muted-foreground border-border-light bg-cream-highlight';
     }
   };
 
@@ -94,15 +109,18 @@ export default function AdminUsers() {
         <header className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <div className="space-y-0.5">
             <h1 className="text-2xl md:text-3xl font-serif text-brown font-bold tracking-tight">Community Management</h1>
-            <p className="text-muted text-xs md:text-sm ">Manage roles and permissions for your {users.length} members</p>
+            <p className="text-muted-foreground text-xs md:text-sm ">Manage roles and permissions for your {users.length} members</p>
           </div>
 
           <div className="relative w-full sm:w-80">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <Input
               placeholder="Search members..."
               value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
+              onChange={(e) => {
+                setSearchTerm(e.target.value);
+                setCurrentPage(1);
+              }}
               className="pl-10 h-11 rounded-xl border-brown/10 bg-white shadow-sm"
             />
           </div>
@@ -111,7 +129,7 @@ export default function AdminUsers() {
         {loading ? (
           <div className="flex flex-col items-center justify-center h-64 bg-cream-highlight/30 rounded-3xl border border-dashed border-brown/10">
             <Loader2 className="w-8 h-8 text-sage animate-spin mb-4" />
-            <p className="text-muted font-serif  text-sm">Loading community members...</p>
+            <p className="text-muted-foreground font-serif  text-sm">Loading community members...</p>
           </div>
         ) : (
           <>
@@ -121,11 +139,11 @@ export default function AdminUsers() {
                 <div key={user._id} className="bg-white rounded-2xl p-5 border border-brown/5 shadow-soft space-y-4">
                   <div className="flex items-center gap-4">
                     <div className="w-14 h-14 rounded-full bg-cream-highlight flex items-center justify-center border border-brown/5 shadow-inner">
-                      <User className="w-6 h-6 text-brown/40" />
+                      <User className="w-6 h-6 text-muted-foreground" />
                     </div>
                     <div className="flex-1 min-w-0">
                       <h4 className="font-serif text-brown font-bold text-lg truncate">{user.name}</h4>
-                      <div className="flex items-center gap-1.5 text-muted text-[10px]">
+                      <div className="flex items-center gap-1.5 text-muted-foreground text-[10px]">
                         <Mail className="w-3 h-3" />
                         <span className="truncate">{user.email}</span>
                       </div>
@@ -151,11 +169,11 @@ export default function AdminUsers() {
                     </div>
 
                     <div className="flex items-center justify-between pt-2">
-                      <span className="text-[10px] text-muted ">Joined {new Date(user.createdAt).toLocaleDateString()}</span>
+                      <span className="text-[10px] text-muted-foreground ">Joined {new Date(user.createdAt).toLocaleDateString()}</span>
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="h-10 w-10 rounded-xl text-muted hover:text-red-500 hover:bg-red-50 border border-transparent hover:border-red-100"
+                        className="h-10 w-10 rounded-xl text-muted-foreground hover:text-red-500 hover:bg-red-50 border border-transparent hover:border-red-100"
                         onClick={() => handleDeleteUser(user._id)}
                       >
                         <Trash2 className="w-4 h-4" />
@@ -184,13 +202,13 @@ export default function AdminUsers() {
                       <TableCell>
                         <div className="flex items-center gap-3">
                           <div className="w-9 h-9 rounded-full bg-cream-highlight flex items-center justify-center border border-brown/5 shadow-inner">
-                            <User className="w-4 h-4 text-brown/40" />
+                            <User className="w-4 h-4 text-muted-foreground" />
                           </div>
                           <span className="font-bold text-brown font-serif">{user.name}</span>
                         </div>
                       </TableCell>
                       <TableCell>
-                        <div className="flex items-center gap-2 text-muted text-sm">
+                        <div className="flex items-center gap-2 text-muted-foreground text-sm">
                           <Mail className="w-3.5 h-3.5 opacity-40" />
                           {user.email}
                         </div>
@@ -210,14 +228,14 @@ export default function AdminUsers() {
                           </SelectContent>
                         </Select>
                       </TableCell>
-                      <TableCell className="text-muted text-xs ">
+                      <TableCell className="text-muted-foreground text-xs ">
                         {new Date(user.createdAt).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}
                       </TableCell>
                       <TableCell className="text-right px-6">
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="h-9 w-9 rounded-xl text-muted hover:text-red-500 hover:bg-red-50 transition-colors"
+                          className="h-9 w-9 rounded-xl text-muted-foreground hover:text-red-500 hover:bg-red-50 transition-colors"
                           onClick={() => handleDeleteUser(user._id)}
                         >
                           <Trash2 className="w-4 h-4" />
@@ -241,6 +259,15 @@ export default function AdminUsers() {
           </>
         )}
       </div>
+
+      <ConfirmDialog
+        open={Boolean(userToDelete)}
+        onOpenChange={(open) => { if (!open) setUserToDelete(null); }}
+        title="Delete User Account"
+        description="Are you sure you want to permanently delete this member? This action cannot be undone."
+        confirmLabel="Delete User"
+        onConfirm={confirmDeleteUser}
+      />
     </div>
   );
 }
