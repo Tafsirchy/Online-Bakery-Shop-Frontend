@@ -1,5 +1,7 @@
 import { Playfair_Display, Inter } from "next/font/google";
 import "./globals.css";
+import AppChrome from "@/components/shared/AppChrome";
+import NextTopLoader from 'nextjs-toploader';
 
 const playfair = Playfair_Display({
   variable: "--font-playfair",
@@ -12,12 +14,19 @@ const inter = Inter({
 });
 
 export const metadata = {
-  title: "Online Bakery Shop | Classic & Cozy",
-  description: "Freshly baked bread, pastries, and cakes delivered to your door.",
+  title: {
+    default: "Bakery & Co. | Artisanal Breads, Pastries & Cakes",
+    template: "%s | Bakery & Co.",
+  },
+  description: "Freshly baked sourdough, flaky pastries, and custom celebration cakes handcrafted daily in Dhaka and delivered to your door.",
+  openGraph: {
+    title: "Bakery & Co. | Artisanal Breads, Pastries & Cakes",
+    description: "Freshly baked sourdough, flaky pastries, and celebration cakes delivered fresh across Dhaka.",
+    type: "website",
+    locale: "en_US",
+    siteName: "Bakery & Co.",
+  },
 };
-
-import AppChrome from "@/components/shared/AppChrome";
-import NextTopLoader from 'nextjs-toploader';
 
 export default function RootLayout({ children }) {
   return (
@@ -26,8 +35,8 @@ export default function RootLayout({ children }) {
       className={`${playfair.variable} ${inter.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-background text-foreground font-sans">
-        <NextTopLoader 
-          color="#D4A373"
+        <NextTopLoader
+          color="#556332"
           initialPosition={0.08}
           crawlSpeed={200}
           height={3}
@@ -35,7 +44,6 @@ export default function RootLayout({ children }) {
           showSpinner={false}
           easing="ease"
           speed={200}
-          shadow="0 0 10px #D4A373,0 0 5px #D4A373"
         />
         <AppChrome>{children}</AppChrome>
       </body>
