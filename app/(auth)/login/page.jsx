@@ -106,9 +106,7 @@ function LoginPageContent() {
       };
 
       await login(payload);
-      toast.success('Welcome back! Logged in successfully.', {
-        icon: '🍞',
-      });
+      toast.success('Welcome back! Logged in successfully.');
       const redirectTo = searchParams.get('redirect');
 
       if (redirectTo) {
@@ -118,9 +116,9 @@ function LoginPageContent() {
 
       router.push('/');
     } catch (err) {
-      let msg = err.response?.data?.message || err.message || 'Login failed';
-      if (msg.includes('ECONNREFUSED') || msg.includes('querySrv')) {
-        msg = 'Database Connection Failed. Please Add your current IP to MongoDB Atlas Network Access.';
+      let msg = err.response?.data?.message || 'Unable to sign in right now. Please try again.';
+      if (msg.includes('ECONNREFUSED') || msg.includes('querySrv') || msg.includes('MongoDB') || msg.includes('Atlas')) {
+        msg = 'We are having trouble signing you in right now. Please try again shortly.';
       }
       setFormError(msg);
       toast.error(msg);
@@ -128,9 +126,9 @@ function LoginPageContent() {
   };
 
   // Prevent form flash
-  if (searchParams.get('code') || (typeof exchangeInProgress !== 'undefined' && exchangeInProgress.current)) {
+  if (searchParams.get('code')) {
     return (
-      <div className="flex min-h-[100dvh] w-full items-center justify-center bg-[#f8efe5]">
+      <div className="flex min-h-[100dvh] w-full items-center justify-center bg-cream">
         <div className="flex flex-col items-center gap-4">
           <div className="h-12 w-12 animate-spin rounded-full border-4 border-caramel border-t-transparent" />
           <p className="text-sm font-medium text-brown animate-pulse">Authenticating with Google...</p>
@@ -140,7 +138,7 @@ function LoginPageContent() {
   }
 
   return (
-    <div className="relative min-h-[100dvh] overflow-x-hidden overflow-y-auto bg-[#f8efe5] text-brown font-sans flex flex-col">
+    <div className="relative min-h-[100dvh] overflow-x-hidden overflow-y-auto bg-cream text-brown font-sans flex flex-col">
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_8%_28%,rgba(212,163,115,0.2),transparent_34%),radial-gradient(circle_at_90%_76%,rgba(138,154,91,0.16),transparent_36%)]" />
 
       {/* Back button */}
@@ -210,7 +208,7 @@ function LoginPageContent() {
                 <div className="space-y-1">
                   <div className="flex items-center justify-between">
                     <Label htmlFor="password" className="text-xs text-brown/80">Password</Label>
-                    <span className="inline-flex items-center gap-1 text-[10px] uppercase tracking-[0.08em] text-muted">
+                    <span className="inline-flex items-center gap-1 text-[10px] uppercase tracking-[0.08em] text-muted-foreground">
                       <ShieldCheck className="h-3 w-3 text-sage" />
                       secure
                     </span>
@@ -229,7 +227,8 @@ function LoginPageContent() {
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-brown/40 hover:text-brown/70 transition-colors"
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-brown transition-colors p-1"
                     >
                       {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                     </button>
@@ -237,18 +236,13 @@ function LoginPageContent() {
 
                 </div>
 
-                <div className="flex items-center justify-between text-sm sm:text-xs text-brown/70 py-1">
-                  <label className="inline-flex items-center gap-3 cursor-pointer py-1">
-                    <input type="checkbox" className="h-5 w-5 sm:h-4 sm:w-4 rounded border-caramel/50" />
-                    Remember me
-                  </label>
-                  <Link href="/forgot-password" size="sm" className="hover:text-caramel underline-offset-2 hover:underline py-1">Forgot password?</Link>
+                <div className="flex items-center justify-end text-sm sm:text-xs text-muted-foreground py-1">
+                  <Link href="/forgot-password" className="hover:text-caramel-text underline-offset-2 hover:underline py-1 font-medium">Forgot password?</Link>
                 </div>
 
                 <Button
-
                   type="submit"
-                  className="min-h-[48px] sm:min-h-[44px] w-full rounded-full bg-caramel text-white hover:bg-[#c78f61] transition-all text-base sm:text-sm font-bold"
+                  className="min-h-[48px] w-full rounded-full bg-brown text-cream hover:bg-brown-hover transition-colors text-base sm:text-sm font-semibold"
                   disabled={isLoading}
                 >
                   {isLoading ? 'Signing in...' : 'Sign In'}
@@ -258,7 +252,7 @@ function LoginPageContent() {
                   <div className="absolute inset-0 flex items-center">
                     <span className="w-full border-t border-brown/10" />
                   </div>
-                  <div className="relative flex justify-center text-xs sm:text-[10px] uppercase tracking-widest text-brown/40 bg-white px-3">
+                  <div className="relative flex justify-center text-xs sm:text-[10px] uppercase tracking-widest text-muted-foreground bg-white px-3">
                     Or continue with
                   </div>
                 </div>
@@ -274,8 +268,8 @@ function LoginPageContent() {
                 </Button>
 
 
-                <div className="text-center text-sm sm:text-xs text-brown/70 pt-3 sm:pt-2">
-                  Don't have an account? <Link href="/register" className="font-bold text-caramel hover:underline py-2 inline-block">Create account</Link>
+                <div className="text-center text-sm sm:text-xs text-muted-foreground pt-2">
+                  Don&apos;t have an account? <Link href="/register" className="font-semibold text-caramel-text hover:underline py-2 inline-block">Create account</Link>
                 </div>
               </form>
 
