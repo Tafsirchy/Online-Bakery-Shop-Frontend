@@ -2,18 +2,21 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import axios from '@/lib/axios';
 
+const decodeJwtPayload = (token) => {
+  const part = token.split('.')[1];
+  if (!part) return null;
+  // Convert base64url to standard base64
+  const base64 = part.replace(/-/g, '+').replace(/_/g, '/');
+  const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=');
+  return JSON.parse(atob(padded));
+};
+
 const isTokenExpired = (token) => {
   if (!token) return true;
-
   try {
-    const payloadBase64 = token.split('.')[1];
-    if (!payloadBase64) return true;
-
-    const payload = JSON.parse(atob(payloadBase64));
+    const payload = decodeJwtPayload(token);
     if (!payload?.exp) return false;
-
-    const nowInSeconds = Math.floor(Date.now() / 1000);
-    return payload.exp <= nowInSeconds;
+    return payload.exp <= Math.floor(Date.now() / 1000);
   } catch {
     return true;
   }
@@ -56,33 +59,39 @@ export const useAuthStore = create(
 
       checkAuth: async () => {
         const { token } = get();
-
         if (!token) {
           set({ user: null, isLoading: false });
           return null;
         }
 
-        // Check token validity
         if (isTokenExpired(token)) {
           set({ user: null, token: null, isLoading: false, error: null });
           return null;
         }
 
         set({ isLoading: true, error: null });
-
         try {
           const response = await axios.get('/auth/me');
           const currentUser = response.data.user || response.data.data || null;
           set({ user: currentUser, isLoading: false });
           return currentUser;
         } catch (err) {
-          set({ user: null, token: null, isLoading: false, error: null });
-          return null;
+          const status = err.response?.status;
+          // Only clear session on explicit unauthorized response, never on transient network errors
+          if (status === 401 || status === 403) {
+            set({ user: null, token: null, isLoading: false, error: null });
+            return null;
+          }
+          set({ isLoading: false });
+          return get().user;
         }
       },
 
       logout: () => {
         set({ user: null, token: null, error: null });
+        if (typeof window !== 'undefined') {
+          localStorage.removeItem('appliedCoupon');
+        }
       },
 
       clearError: () => set({ error: null }),
@@ -96,7 +105,7 @@ export const useAuthStore = create(
         token: state.token,
       }),
       onRehydrateStorage: () => (state) => {
-        state?.setHasHydrated(true);
+        state?.setHasHydrated?.(true);
       },
     }
   )
