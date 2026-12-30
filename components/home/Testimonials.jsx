@@ -47,11 +47,11 @@ export default function Testimonials() {
             className="space-y-4 max-w-2xl text-center lg:text-left items-center lg:items-start flex flex-col"
           >
             <div className="flex items-center gap-2">
-              <span className="h-px w-8 bg-caramel" />
-              <p className="text-caramel font-bold tracking-[0.2em] uppercase text-[10px]">Voices of the Table</p>
+              <span className="h-px w-8 bg-caramel-text" aria-hidden="true" />
+              <p className="text-caramel-text font-bold tracking-wider text-xs">Voices of the Table</p>
             </div>
             <h2 className="text-4xl md:text-6xl font-serif text-brown leading-[1.1]">
-              Shared <span className='text-caramel'>Moments</span> <br />
+              Shared <span className="text-caramel-text">Moments</span> <br />
               Around Our Oven
             </h2>
           </motion.div>
@@ -65,10 +65,10 @@ export default function Testimonials() {
           >
             <div className="flex items-center justify-end gap-1 mb-2">
               {[...Array(5)].map((_, i) => (
-                <Star key={i} className="h-4 w-4 fill-caramel text-caramel" />
+                <Star key={i} className="h-4 w-4 fill-caramel text-caramel-text" aria-hidden="true" />
               ))}
             </div>
-            <p className="text-muted text-sm ">4.9/5 Average Rating from 500+ regular patrons</p>
+            <p className="text-muted-foreground text-sm">4.9/5 Average Rating from 1,200+ local bread lovers</p>
           </motion.div>
         </div>
 
@@ -83,20 +83,20 @@ export default function Testimonials() {
               viewport={{ once: true }}
               className={`relative min-w-[300px] md:min-w-0 snap-center rounded-[2.5rem] md:rounded-[3rem] p-8 md:p-10 group transition-all duration-500 border border-brown/5 ${i === 1 ? 'md:translate-y-12 bg-white shadow-warm border-caramel/5' : 'bg-cream-highlight/50 md:hover:bg-white md:hover:shadow-soft'}`}
             >
-              {/* Floating Quote Icon - Visible on mobile for tactile feedback */}
-              <div className="absolute -top-3 -right-3 w-10 h-10 md:w-12 md:h-12 bg-white rounded-full shadow-lg flex items-center justify-center text-caramel opacity-40 md:opacity-0 md:scale-0 md:group-hover:scale-100 md:group-hover:opacity-100 transition-all duration-300">
-                <Quote className="h-4 w-4 md:h-5 md:w-5 fill-current" />
+              {/* Floating Quote Icon */}
+              <div className="absolute -top-3 -right-3 w-10 h-10 md:w-12 md:h-12 bg-white rounded-full shadow-lg flex items-center justify-center text-caramel-text opacity-80 md:opacity-0 md:scale-0 md:group-hover:scale-100 md:group-hover:opacity-100 transition-all duration-300">
+                <Quote className="h-4 w-4 md:h-5 md:w-5 fill-current" aria-hidden="true" />
               </div>
 
               <div className="space-y-6 relative z-10">
                 <div className="flex items-center justify-between">
-                  <div className="flex gap-0.5 text-caramel">
+                  <div className="flex gap-0.5 text-caramel-text">
                     {[...Array(5)].map((_, si) => (
-                      <Star key={si} className="h-3 w-3 fill-current" />
+                      <Star key={si} className="h-3.5 w-3.5 fill-caramel text-caramel-text" aria-hidden="true" />
                     ))}
                   </div>
-                  <div className="flex items-center gap-1.5 text-[9px] uppercase tracking-widest text-sage font-bold">
-                    <CheckCircle2 className="h-3 w-3" />
+                  <div className="flex items-center gap-1.5 text-xs text-sage font-semibold">
+                    <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                     Verified Regular
                   </div>
                 </div>
@@ -117,8 +117,8 @@ export default function Testimonials() {
                     </div>
                   </div>
                   <div>
-                    <h4 className="text-sm md:text-base font-bold text-brown leading-tight">{review.name}</h4>
-                    <p className="text-[10px] text-muted uppercase tracking-[0.2em] font-medium mt-1">{review.role}</p>
+                    <h3 className="text-sm md:text-base font-bold text-brown leading-tight font-sans">{review.name}</h3>
+                    <p className="text-xs text-muted-foreground font-medium mt-0.5">{review.role}</p>
                   </div>
                 </div>
               </div>
@@ -134,7 +134,7 @@ export default function Testimonials() {
           className="mt-20 md:mt-32 text-center"
         >
           <div className="inline-flex flex-col items-center gap-3 md:gap-4 px-6 md:px-8 py-4 bg-white rounded-full shadow-soft border border-brown/5">
-            <p className="text-muted text-[10px] md:text-xs tracking-widest uppercase font-bold">Trusted by 1k+ local bread lovers</p>
+            <p className="text-muted-foreground text-xs font-semibold">Trusted by 1,200+ local bread lovers</p>
             <div className="flex -space-x-3 overflow-hidden">
               {[1, 2, 3, 4, 5].map((i) => (
                 <div
@@ -150,7 +150,7 @@ export default function Testimonials() {
                   />
                 </div>
               ))}
-              <div className="flex h-7 w-7 md:h-8 md:w-8 items-center justify-center rounded-full bg-caramel text-[9px] md:text-[10px] font-bold text-white ring-2 ring-white">
+              <div className="flex h-7 w-7 md:h-8 md:w-8 items-center justify-center rounded-full bg-caramel text-xs font-bold text-brown ring-2 ring-white">
                 +1k
               </div>
             </div>
