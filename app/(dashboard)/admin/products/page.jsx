@@ -26,6 +26,7 @@ import { Plus, Pencil, Trash2, Loader2, CheckCircle2, ImageOff, X, Percent, Spar
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'react-toastify';
 import Pagination from '@/components/shared/Pagination';
+import ConfirmDialog from '@/components/shared/ConfirmDialog';
 
 export default function AdminProducts() {
   const [products, setProducts] = useState([]);
@@ -168,22 +169,28 @@ export default function AdminProducts() {
     }
   };
 
-  const handleDelete = async (id) => {
-    if (!confirm('Are you sure you want to delete this product?')) return;
+  const [productToDelete, setProductToDelete] = useState(null);
 
+  const handleDelete = (id) => {
+    setProductToDelete(id);
+  };
+
+  const confirmDeleteProduct = async () => {
+    if (!productToDelete) return;
     try {
-      await axios.delete(`/products/${id}`);
+      await axios.delete(`/products/${productToDelete}`);
+      setProductToDelete(null);
       await fetchProducts();
       toast.success('Product deleted successfully');
     } catch (err) {
-      toast.error('Failed to delete');
+      toast.error(err.response?.data?.message || 'Failed to delete product');
     }
   };
 
   const handleGlobalOffer = async () => {
     const percent = Number(globalOffer);
     if (!Number.isFinite(percent) || percent <= 0 || percent >= 100) {
-      alert('Please enter a valid offer percent between 1 and 99.');
+      toast.warning('Please enter a valid offer percent between 1 and 99.');
       return;
     }
 
@@ -230,7 +237,7 @@ export default function AdminProducts() {
         <header className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <div className="space-y-0.5">
             <h1 className="text-2xl md:text-3xl font-serif text-brown font-bold">Manage Products</h1>
-            <p className="text-muted text-xs md:text-sm">Total inventory: {products.length} types of treats</p>
+            <p className="text-muted-foreground text-xs md:text-sm">Total inventory: {products.length} types of treats</p>
           </div>
           
           <Dialog open={open} onOpenChange={setOpen}>
@@ -251,7 +258,7 @@ export default function AdminProducts() {
                       <h2 className="text-lg md:text-xl font-serif text-white font-extrabold leading-tight tracking-[0.01em]">
                         {editingId ? 'Refine Item' : 'New Creation'}
                       </h2>
-                      <p className="text-[10px] text-caramel/95 uppercase tracking-[0.2em] font-bold">Product Management</p>
+                      <p className="text-xs text-caramel font-semibold">Product Management</p>
                     </div>
                   </div>
                   <DialogClose asChild>
@@ -425,7 +432,7 @@ export default function AdminProducts() {
         {/* Global Offer Management Section */}
         <div className="bg-gradient-to-r from-caramel/10 to-sage/10 rounded-2xl p-5 md:p-6 border border-caramel/20">
           <div className="flex items-center gap-3 mb-4">
-            <Sparkles className="w-5 h-5 md:w-6 md:h-6 text-caramel" />
+            <Sparkles className="w-5 h-5 md:w-6 md:h-6 text-caramel-text" />
             <h3 className="text-base md:text-lg font-bold text-brown">Global Offer Management</h3>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -458,7 +465,7 @@ export default function AdminProducts() {
               <Button
                 onClick={handleGlobalOffer}
                 disabled={bulkOfferLoading}
-                className="w-full bg-caramel hover:bg-brown text-white font-bold rounded-xl h-12 flex gap-2 items-center justify-center border-none shadow-md active:scale-95 transition-transform"
+                className="w-full bg-caramel hover:bg-brown text-brown hover:text-cream font-bold rounded-xl h-12 flex gap-2 items-center justify-center border-none shadow-md active:scale-95 transition-transform"
               >
                 {bulkOfferLoading ? <Loader2 className="animate-spin w-4 h-4" /> : <Percent className="w-4 h-4" />}
                 Apply Offer
@@ -498,8 +505,8 @@ export default function AdminProducts() {
                     </div>
                     <div className="flex-1 min-w-0">
                       <h4 className="font-serif text-brown font-bold truncate">{product.name}</h4>
-                      <p className="text-[10px] text-muted font-bold uppercase tracking-widest">{product.category}</p>
-                      <p className="text-caramel font-bold">৳{Number(product.price).toFixed(0)}</p>
+                      <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-widest">{product.category}</p>
+                      <p className="text-caramel-text font-bold">৳{Number(product.price).toFixed(0)}</p>
                     </div>
                   </div>
                   
@@ -511,14 +518,14 @@ export default function AdminProducts() {
                         {product.stock} units
                       </span>
                       {product.isFeatured && (
-                        <span className="px-2 py-0.5 bg-caramel/10 text-caramel rounded text-[8px] font-bold uppercase tracking-wider">Featured</span>
+                        <span className="px-2 py-0.5 bg-caramel/10 text-caramel-text rounded text-[8px] font-bold uppercase tracking-wider">Featured</span>
                       )}
                     </div>
                     <div className="flex gap-2">
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="h-10 w-10 rounded-xl text-muted hover:text-sage hover:bg-sage/5"
+                        className="h-10 w-10 rounded-xl text-muted-foreground hover:text-sage hover:bg-sage/5"
                         onClick={() => openEditDialog(product)}
                       >
                         <Pencil className="w-4 h-4" />
@@ -526,7 +533,7 @@ export default function AdminProducts() {
                       <Button 
                         variant="ghost" 
                         size="icon" 
-                        className="h-10 w-10 rounded-xl text-muted hover:text-red-500 hover:bg-red-50"
+                        className="h-10 w-10 rounded-xl text-muted-foreground hover:text-red-500 hover:bg-red-50"
                         onClick={() => handleDelete(product._id)}
                       >
                         <Trash2 className="w-4 h-4" />
@@ -565,16 +572,16 @@ export default function AdminProducts() {
                         </div>
                       </TableCell>
                       <TableCell>
-                        <span className="px-3 py-1 bg-cream-highlight border border-brown/10 rounded-full text-[10px] font-bold text-muted uppercase tracking-widest">
+                        <span className="px-3 py-1 bg-cream-highlight border border-brown/10 rounded-full text-[10px] font-bold text-muted-foreground uppercase tracking-widest">
                           {product.category}
                         </span>
                       </TableCell>
-                      <TableCell className="font-bold text-caramel">৳{Number(product.price).toFixed(2)}</TableCell>
+                      <TableCell className="font-bold text-caramel-text">৳{Number(product.price).toFixed(2)}</TableCell>
                       <TableCell>
                         {product.isFeatured ? (
-                          <span className="px-2 py-0.5 bg-caramel/10 text-caramel rounded text-[10px] font-bold uppercase tracking-wider">Featured</span>
+                          <span className="px-2 py-0.5 bg-caramel/10 text-caramel-text rounded text-[10px] font-bold uppercase tracking-wider">Featured</span>
                         ) : (
-                          <span className="text-muted text-[10px] font-bold opacity-30">—</span>
+                          <span className="text-muted-foreground text-[10px] font-bold opacity-30">—</span>
                         )}
                       </TableCell>
                       <TableCell>
@@ -583,7 +590,7 @@ export default function AdminProducts() {
                             ৳{Number(product.discountPrice).toFixed(0)}
                           </span>
                         ) : (
-                          <span className="text-muted text-xs opacity-50">No offer</span>
+                          <span className="text-muted-foreground text-xs opacity-50">No offer</span>
                         )}
                       </TableCell>
                       <TableCell className="text-sm font-medium">{product.stock} units</TableCell>
@@ -591,7 +598,7 @@ export default function AdminProducts() {
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="h-10 w-10 rounded-xl text-muted hover:text-sage hover:bg-sage/10"
+                          className="h-10 w-10 rounded-xl text-muted-foreground hover:text-sage hover:bg-sage/10"
                           onClick={() => openEditDialog(product)}
                         >
                           <Pencil className="w-4 h-4" />
@@ -599,7 +606,7 @@ export default function AdminProducts() {
                         <Button 
                           variant="ghost" 
                           size="icon" 
-                          className="h-10 w-10 rounded-xl text-muted hover:text-red-500 hover:bg-red-50"
+                          className="h-10 w-10 rounded-xl text-muted-foreground hover:text-red-500 hover:bg-red-50"
                           onClick={() => handleDelete(product._id)}
                         >
                           <Trash2 className="w-4 h-4" />
@@ -623,6 +630,15 @@ export default function AdminProducts() {
           />
         </div>
       </div>
+
+      <ConfirmDialog
+        open={Boolean(productToDelete)}
+        onOpenChange={(open) => { if (!open) setProductToDelete(null); }}
+        title="Delete Product"
+        description="Are you sure you want to permanently delete this product and all of its reviews?"
+        confirmLabel="Delete Product"
+        onConfirm={confirmDeleteProduct}
+      />
     </div>
   );
 }
