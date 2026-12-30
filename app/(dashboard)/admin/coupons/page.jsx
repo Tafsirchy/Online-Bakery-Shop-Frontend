@@ -24,6 +24,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogClose } from '@/components/ui/dialog';
 import { toast } from 'react-toastify';
 import Pagination from '@/components/shared/Pagination';
+import ConfirmDialog from '@/components/shared/ConfirmDialog';
 
 export default function CouponsManagement() {
   const [coupons, setCoupons] = useState([]);
@@ -31,6 +32,8 @@ export default function CouponsManagement() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingCoupon, setEditingCoupon] = useState(null);
   const [globalToggling, setGlobalToggling] = useState(false);
+  const [couponToDelete, setCouponToDelete] = useState(null);
+  const [bulkAction, setBulkAction] = useState(null);
   const [formData, setFormData] = useState({
     code: '',
     discount: '',
@@ -44,10 +47,6 @@ export default function CouponsManagement() {
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 6;
 
-  useEffect(() => {
-    fetchCoupons();
-  }, []);
-
   const fetchCoupons = async () => {
     try {
       const { data } = await axios.get('/coupons');
@@ -60,6 +59,10 @@ export default function CouponsManagement() {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    fetchCoupons();
+  }, []);
 
   const handleOpenModal = (coupon = null) => {
     if (coupon) {
@@ -114,25 +117,33 @@ export default function CouponsManagement() {
     }
   };
 
-  const handleDelete = async (id) => {
-    if (!window.confirm('Are you sure you want to delete this coupon?')) return;
+  const handleDelete = (id) => {
+    setCouponToDelete(id);
+  };
+
+  const confirmDeleteCoupon = async () => {
+    if (!couponToDelete) return;
     try {
-      await axios.delete(`/coupons/${id}`);
+      await axios.delete(`/coupons/${couponToDelete}`);
       toast.success('Coupon deleted');
+      setCouponToDelete(null);
       fetchCoupons();
     } catch (err) {
       toast.error('Failed to delete');
     }
   };
 
-  const handleGlobalToggle = async (newStatus) => {
+  const handleGlobalToggle = (newStatus) => {
+    setBulkAction(newStatus);
+  };
+
+  const confirmBulkToggle = async () => {
+    if (bulkAction === null) return;
     setGlobalToggling(true);
     try {
-      const updatePromises = coupons.map(coupon =>
-        axios.put(`/coupons/${coupon._id}`, { ...coupon, isActive: newStatus })
-      );
-      await Promise.all(updatePromises);
-      toast.success(`All coupons ${newStatus ? 'activated' : 'deactivated'} successfully`);
+      await axios.put('/coupons/bulk-status', { isActive: bulkAction });
+      toast.success(`All coupons ${bulkAction ? 'activated' : 'deactivated'} successfully`);
+      setBulkAction(null);
       fetchCoupons();
     } catch (err) {
       toast.error('Failed to update coupons');
@@ -155,10 +166,10 @@ export default function CouponsManagement() {
         <header className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 md:gap-6">
           <div className="space-y-0.5 md:space-y-1">
             <h1 className="text-2xl md:text-4xl font-serif text-brown font-black flex items-center gap-3 tracking-tight">
-              <Ticket className="w-8 h-8 md:w-10 md:h-10 text-caramel" />
+              <Ticket className="w-8 h-8 md:w-10 md:h-10 text-caramel-text" />
               Coupons
             </h1>
-            <p className="text-muted text-xs md:text-sm font-medium ">Manage your bakery's promotional strategies</p>
+            <p className="text-muted-foreground text-xs md:text-sm font-medium ">Manage your bakery's promotional strategies</p>
           </div>
 
           <Button
@@ -178,7 +189,7 @@ export default function CouponsManagement() {
                 <CheckCircle2 className="w-5 h-5 text-sage" />
                 Global Controls
               </h3>
-              <p className="text-[10px] md:text-sm text-muted ">Bulk manage activation for all coupons</p>
+              <p className="text-[10px] md:text-sm text-muted-foreground ">Bulk manage activation for all coupons</p>
             </div>
             <div className="flex items-center gap-3 md:gap-4 w-full lg:w-auto">
               <Button
@@ -208,7 +219,7 @@ export default function CouponsManagement() {
               <Ticket className="w-5 h-5 md:w-7 md:h-7" />
             </div>
             <div className="text-center sm:text-left">
-              <p className="text-[9px] md:text-xs font-bold text-muted uppercase tracking-widest">Total</p>
+              <p className="text-[9px] md:text-xs font-bold text-muted-foreground uppercase tracking-widest">Total</p>
               <p className="text-lg md:text-2xl font-serif font-black text-brown">{coupons.length}</p>
             </div>
           </div>
@@ -218,7 +229,7 @@ export default function CouponsManagement() {
               <CheckCircle2 className="w-5 h-5 md:w-7 md:h-7" />
             </div>
             <div className="text-center sm:text-left">
-              <p className="text-[9px] md:text-xs font-bold text-muted uppercase tracking-widest">Active</p>
+              <p className="text-[9px] md:text-xs font-bold text-muted-foreground uppercase tracking-widest">Active</p>
               <p className="text-lg md:text-2xl font-serif font-black text-brown">
                 {coupons.filter(c => c.isActive && new Date(c.expiryDate) > new Date()).length}
               </p>
@@ -226,11 +237,11 @@ export default function CouponsManagement() {
           </div>
 
           <div className="bg-white p-4 md:p-6 rounded-2xl md:rounded-[2rem] shadow-soft border border-brown/5 flex flex-col sm:flex-row items-center gap-3 md:gap-5">
-            <div className="w-10 h-10 md:w-14 md:h-14 rounded-xl md:rounded-2xl bg-caramel/10 flex items-center justify-center text-caramel">
+            <div className="w-10 h-10 md:w-14 md:h-14 rounded-xl md:rounded-2xl bg-caramel/10 flex items-center justify-center text-caramel-text">
               <Percent className="w-5 h-5 md:w-7 md:h-7" />
             </div>
             <div className="text-center sm:text-left">
-              <p className="text-[9px] md:text-xs font-bold text-muted uppercase tracking-widest">Highest</p>
+              <p className="text-[9px] md:text-xs font-bold text-muted-foreground uppercase tracking-widest">Highest</p>
               <p className="text-lg md:text-2xl font-serif font-black text-brown">
                 {coupons.length > 0 ? Math.max(...coupons.map(c => c.discount)) : 0}%
               </p>
@@ -242,7 +253,7 @@ export default function CouponsManagement() {
               <XCircle className="w-5 h-5 md:w-7 md:h-7" />
             </div>
             <div className="text-center sm:text-left">
-              <p className="text-[9px] md:text-xs font-bold text-muted uppercase tracking-widest">Expired</p>
+              <p className="text-[9px] md:text-xs font-bold text-muted-foreground uppercase tracking-widest">Expired</p>
               <p className="text-lg md:text-2xl font-serif font-black text-brown">
                 {coupons.filter(c => new Date(c.expiryDate) <= new Date()).length}
               </p>
@@ -296,7 +307,7 @@ export default function CouponsManagement() {
 
                 <div className="p-5 md:p-6 space-y-3 md:space-y-4 bg-cream-highlight/10">
                   <div className="flex items-center justify-between text-xs md:text-sm">
-                    <div className="flex items-center gap-2 text-muted">
+                    <div className="flex items-center gap-2 text-muted-foreground">
                       <Calendar className="w-4 h-4" />
                       <span>Expires</span>
                     </div>
@@ -306,7 +317,7 @@ export default function CouponsManagement() {
                   </div>
 
                   <div className="flex items-center justify-between text-xs md:text-sm">
-                    <div className="flex items-center gap-2 text-muted">
+                    <div className="flex items-center gap-2 text-muted-foreground">
                       <DollarSign className="w-4 h-4" />
                       <span>Min. Buy</span>
                     </div>
@@ -330,7 +341,7 @@ export default function CouponsManagement() {
           ))}
 
           {coupons.length === 0 && (
-            <div className="col-span-full py-20 flex flex-col items-center justify-center border-2 border-dashed border-brown/10 rounded-[3rem] text-muted">
+            <div className="col-span-full py-20 flex flex-col items-center justify-center border-2 border-dashed border-brown/10 rounded-[3rem] text-muted-foreground">
               <Ticket className="w-12 h-12 mb-4 opacity-20" />
               <p className="font-serif  text-sm">No coupons created yet.</p>
             </div>
@@ -358,11 +369,11 @@ export default function CouponsManagement() {
                   <h2 className="text-lg md:text-xl font-serif text-white font-black leading-tight">
                     {editingCoupon ? 'Refine Coupon' : 'New Promotion'}
                   </h2>
-                  <p className="text-[9px] text-caramel font-black uppercase tracking-widest opacity-90">Promotion Management</p>
+                  <p className="text-xs text-caramel font-semibold">Promotion Management</p>
                 </div>
               </div>
               <DialogClose asChild>
-                <Button variant="ghost" className="h-10 w-10 p-0 rounded-full text-white/40 hover:text-white hover:bg-white/10 transition-all">
+                <Button variant="ghost" aria-label="Close modal" className="h-10 w-10 p-0 rounded-full text-cream/85 hover:text-white hover:bg-white/10 transition-colors">
                   <X className="w-6 h-6" />
                 </Button>
               </DialogClose>
@@ -372,7 +383,7 @@ export default function CouponsManagement() {
           <form onSubmit={handleSubmit} className="p-4 md:p-8 space-y-6 md:space-y-8 overflow-y-auto max-h-[80vh] custom-scrollbar">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-5 md:gap-8">
               <div className="space-y-2">
-                <label className="text-[10px] font-black text-muted uppercase tracking-widest px-1">Code</label>
+                <label className="text-[10px] font-black text-muted-foreground uppercase tracking-widest px-1">Code</label>
                 <Input
                   value={formData.code}
                   onChange={(e) => setFormData({ ...formData, code: e.target.value.toUpperCase() })}
@@ -383,7 +394,7 @@ export default function CouponsManagement() {
               </div>
 
               <div className="space-y-2">
-                <label className="text-[10px] font-black text-muted uppercase tracking-widest px-1">Discount %</label>
+                <label className="text-[10px] font-black text-muted-foreground uppercase tracking-widest px-1">Discount %</label>
                 <Input
                   type="number"
                   value={formData.discount}
@@ -395,7 +406,7 @@ export default function CouponsManagement() {
               </div>
 
               <div className="space-y-2">
-                <label className="text-[10px] font-black text-muted uppercase tracking-widest px-1">Min. Purchase</label>
+                <label className="text-[10px] font-black text-muted-foreground uppercase tracking-widest px-1">Min. Purchase</label>
                 <Input
                   type="number"
                   value={formData.minPurchase}
@@ -407,7 +418,7 @@ export default function CouponsManagement() {
               </div>
 
               <div className="space-y-2">
-                <label className="text-[10px] font-black text-muted uppercase tracking-widest px-1">Expiry Date</label>
+                <label className="text-[10px] font-black text-muted-foreground uppercase tracking-widest px-1">Expiry Date</label>
                 <Input
                   type="date"
                   value={formData.expiryDate}
@@ -418,7 +429,7 @@ export default function CouponsManagement() {
               </div>
 
               <div className="space-y-2">
-                <label className="text-[10px] font-black text-muted uppercase tracking-widest px-1">Image URL</label>
+                <label className="text-[10px] font-black text-muted-foreground uppercase tracking-widest px-1">Image URL</label>
                 <Input
                   value={formData.image}
                   onChange={(e) => setFormData({ ...formData, image: e.target.value })}
@@ -428,7 +439,7 @@ export default function CouponsManagement() {
               </div>
 
               <div className="space-y-2">
-                <label className="text-[10px] font-black text-muted uppercase tracking-widest px-1">Status</label>
+                <label className="text-[10px] font-black text-muted-foreground uppercase tracking-widest px-1">Status</label>
                 <button
                   type="button"
                   onClick={() => setFormData({ ...formData, isActive: !formData.isActive })}
@@ -444,7 +455,7 @@ export default function CouponsManagement() {
 
             <div className="pt-4 flex gap-3 md:gap-5">
               <DialogClose asChild>
-                <Button type="button" variant="outline" className="flex-1 h-12 md:h-14 rounded-xl border-brown/10 font-bold uppercase tracking-widest text-[10px] text-muted">
+                <Button type="button" variant="outline" className="flex-1 h-12 md:h-14 rounded-xl border-brown/10 font-bold uppercase tracking-widest text-[10px] text-muted-foreground">
                   Cancel
                 </Button>
               </DialogClose>
@@ -458,6 +469,26 @@ export default function CouponsManagement() {
           </form>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={Boolean(couponToDelete)}
+        onOpenChange={(open) => { if (!open) setCouponToDelete(null); }}
+        title="Delete Coupon"
+        description="Are you sure you want to permanently delete this promotional coupon?"
+        confirmLabel="Delete Coupon"
+        onConfirm={confirmDeleteCoupon}
+      />
+
+      <ConfirmDialog
+        open={bulkAction !== null}
+        onOpenChange={(open) => { if (!open) setBulkAction(null); }}
+        title={bulkAction ? 'Activate All Coupons?' : 'Deactivate All Coupons?'}
+        description={`This will immediately mark all ${coupons.length} coupons as ${bulkAction ? 'active' : 'inactive'} across the store.`}
+        confirmLabel={bulkAction ? 'Activate All' : 'Deactivate All'}
+        variant={bulkAction ? 'default' : 'destructive'}
+        isLoading={globalToggling}
+        onConfirm={confirmBulkToggle}
+      />
     </div>
   );
 }
