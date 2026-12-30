@@ -4,9 +4,9 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Tag, Sparkles, ArrowRight, Copy, CheckCircle2 } from 'lucide-react';
-import axios from '@/lib/axios';
 import { toast } from 'react-toastify';
 import { useCartStore } from '@/store/useCartStore';
+import { getPublicCoupons, getGlobalOfferProducts, getPublicCategories } from '@/lib/homeDataCache';
 import Image from 'next/image';
 
 const CATEGORY_FALLBACK_IMAGES = {
@@ -25,28 +25,26 @@ export default function OfferSlider() {
   const [copiedCode, setCopiedCode] = useState(null);
 
   useEffect(() => {
+    let active = true;
     const fetchData = async () => {
       try {
         const [couponsRes, productsRes, catRes] = await Promise.all([
-          axios.get('coupons/public'),
-          axios.get('products'),
-          axios.get('/categories')
+          getPublicCoupons(),
+          getGlobalOfferProducts(),
+          getPublicCategories(),
         ]);
 
-        const categoriesData = catRes.data.data || [];
+        if (!active) return;
+        const categoriesData = catRes?.data || [];
         let list = [];
 
-        // Product offers
-        if (productsRes.data.success) {
-          // Group global offers by category to show one card per category
-          const globalOffersByCategory = productsRes.data.data
-            .filter(p => p.discountPrice > 0 && p.isGlobalOffer)
+        if (productsRes?.success) {
+          const globalOffersByCategory = (productsRes.data || [])
+            .filter((p) => p.discountPrice > 0 && p.isGlobalOffer)
             .reduce((acc, product) => {
               if (!acc[product.category]) {
                 const discountPercent = Math.round(((product.price - product.discountPrice) / product.price) * 100);
-                // Find matching category image
-                const categoryInfo = categoriesData.find(c => c.name === product.category);
-
+                const categoryInfo = categoriesData.find((c) => c.name === product.category);
                 acc[product.category] = {
                   title: `${discountPercent}% Off All ${product.category}!`,
                   description: `Indulge in our premium ${product.category} collection with a limited-time discount. Freshly baked just for you!`,
@@ -60,19 +58,17 @@ export default function OfferSlider() {
               }
               return acc;
             }, {});
-
-          const productOffers = Object.values(globalOffersByCategory);
-          list = [...list, ...productOffers];
+          list = [...list, ...Object.values(globalOffersByCategory)];
         }
 
-        if (couponsRes.data.success) {
-          const activeCoupons = couponsRes.data.data.filter(c => c.isActive && new Date(c.expiryDate) > new Date());
-          const couponOffers = activeCoupons.map(coupon => ({
+        if (couponsRes?.success) {
+          const activeCoupons = (couponsRes.data || []).filter((c) => c.isActive && new Date(c.expiryDate) > new Date());
+          const couponOffers = activeCoupons.map((coupon) => ({
             title: `Exclusive ${coupon.discount}% Discount!`,
             description: `Enjoy a sweet deal on your next order. Minimum purchase of ৳${coupon.minPurchase} required.`,
             couponCode: coupon.code,
             image: coupon.image || 'https://images.unsplash.com/photo-1555507036-ab1f4038808a?auto=format&fit=crop&q=80&w=1000',
-            isCoupon: true
+            isCoupon: true,
           }));
           list = [...list, ...couponOffers];
         }
@@ -84,6 +80,9 @@ export default function OfferSlider() {
       }
     };
     fetchData();
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -146,7 +145,7 @@ export default function OfferSlider() {
 
                 {/* Badge */}
                 <div className="absolute top-4 left-4 z-20">
-                  <div className="bg-caramel text-white px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-[0.2em] shadow-lg">
+                  <div className="bg-caramel text-brown px-3 py-1 rounded-full text-xs font-bold shadow-lg">
                     Featured Deal
                   </div>
                 </div>
@@ -169,13 +168,13 @@ export default function OfferSlider() {
                   <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-6 mb-6 md:mb-8">
                     <div className="space-y-2 max-w-xl">
                       <div className="flex items-center gap-2 mb-1">
-                        <Sparkles className="w-3 h-3 text-caramel" />
-                        <span className="text-[10px] font-bold text-caramel uppercase tracking-[0.2em]">Limited Offer</span>
+                        <Sparkles className="w-3.5 h-3.5 text-caramel-text" aria-hidden="true" />
+                        <span className="text-xs font-bold text-caramel-text">Limited Offer</span>
                       </div>
-                      <h3 className="text-2xl md:text-4xl font-serif text-brown font-black leading-tight tracking-tight">
+                      <h2 className="text-2xl md:text-4xl font-serif text-brown font-black leading-tight tracking-tight">
                         {currentOffer.title}
-                      </h3>
-                      <p className="text-sm md:text-base text-muted font-medium  line-clamp-2">
+                      </h2>
+                      <p className="text-sm md:text-base text-muted-foreground font-medium line-clamp-2">
                         {currentOffer.description}
                       </p>
                     </div>
@@ -187,12 +186,13 @@ export default function OfferSlider() {
                             {currentOffer.couponCode}
                           </div>
                           <button
+                            type="button"
                             onClick={() => handleCopy(currentOffer.couponCode)}
-                            className="px-4 py-2 text-caramel hover:text-brown transition-all"
+                            className="px-4 py-2 text-caramel-text hover:text-brown transition-colors"
                             aria-label="Copy coupon code"
                           >
-                            {copiedCode === currentOffer.couponCode ? (
-                              <CheckCircle2 className="w-5 h-5 text-sage" />
+                            {String(copiedCode || '').toUpperCase() === String(currentOffer.couponCode || '').toUpperCase() ? (
+                              <CheckCircle2 className="w-5 h-5 text-success" />
                             ) : (
                               <Copy className="w-5 h-5" />
                             )}
@@ -224,7 +224,7 @@ export default function OfferSlider() {
                             setTimeout(() => router.push(`/shop?category=${currentOffer.category || 'all'}`), 60);
                           }
                         }}
-                        className="px-8 py-4 bg-brown text-cream rounded-xl font-black text-[11px] md:text-xs uppercase tracking-widest hover:bg-caramel hover:text-white transition-all shadow-md flex items-center justify-center gap-2 group"
+                        className="px-8 py-4 bg-brown text-cream rounded-xl font-semibold text-xs hover:bg-brown-hover transition-colors shadow-md flex items-center justify-center gap-2 group"
                       >
                         Grab Now
                         <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
@@ -240,7 +240,7 @@ export default function OfferSlider() {
                     <span className="text-[10px] font-black uppercase tracking-widest">Live Offer</span>
                   </div>
                   <div className="h-3 w-px bg-border-light" />
-                  <div className="flex items-center gap-2 text-muted/50">
+                  <div className="flex items-center gap-2 text-muted-foreground">
                     <Tag className="w-3 h-3" />
                     <span className="text-[10px] font-bold uppercase tracking-widest">Bakery Special</span>
                   </div>
