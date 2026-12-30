@@ -62,7 +62,7 @@ export default function RootLoading() {
             className="absolute inset-0 bg-caramel w-1/2 rounded-full"
           />
         </div>
-        <p className="text-[10px] uppercase font-bold text-muted tracking-[0.2em]">
+        <p className="text-[10px] uppercase font-bold text-muted-foreground tracking-[0.2em]">
           Bringing you fresh artisanal bakes
         </p>
       </div>
