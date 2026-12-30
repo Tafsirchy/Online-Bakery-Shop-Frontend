@@ -9,7 +9,7 @@ export default function ProductLoading() {
         <div className="flex items-center justify-between mb-12">
           <div className="flex items-center gap-2">
             <div className="w-10 h-10 rounded-full bg-cream-highlight border border-border-light flex items-center justify-center">
-              <ArrowLeft className="w-5 h-5 text-muted opacity-20" />
+              <ArrowLeft className="w-5 h-5 text-muted-foreground opacity-20" />
             </div>
             <Skeleton className="h-4 w-24 rounded-full" />
           </div>
@@ -77,7 +77,7 @@ export default function ProductLoading() {
               {[Truck, ShieldCheck, RotateCcw].map((Icon, i) => (
                 <div key={i} className="flex flex-col items-center space-y-2">
                   <div className="w-12 h-12 rounded-2xl bg-cream-highlight flex items-center justify-center">
-                    <Icon className="w-6 h-6 text-muted opacity-20" />
+                    <Icon className="w-6 h-6 text-muted-foreground opacity-20" />
                   </div>
                   <Skeleton className="h-3 w-16 rounded-full" />
                 </div>
