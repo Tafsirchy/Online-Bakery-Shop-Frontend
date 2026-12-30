@@ -16,7 +16,7 @@ const allBenefits = [
     title: "Stone-Oven Taste",
     desc: "Nothing beats the aroma of bread fresh from our stone oven.",
     icon: Utensils,
-    color: "bg-caramel/20 text-caramel",
+    color: "bg-caramel/20 text-caramel-text",
     tag: "Freshness"
   },
   {
@@ -53,15 +53,15 @@ export default function BreadBenefits() {
   return (
     <section className="py-12 md:py-24 bg-[#FFFBF2]/30 overflow-hidden relative">
       {/* Decorative Branding Background */}
-      <div className="absolute top-0 left-0 w-full h-full opacity-[0.03] pointer-events-none select-none overflow-hidden">
+      <div aria-hidden="true" className="absolute top-0 left-0 w-full h-full opacity-[0.03] pointer-events-none select-none overflow-hidden">
         <span className="text-[20rem] font-serif absolute -top-20 -left-20">Bread</span>
         <span className="text-[20rem] font-serif absolute -bottom-20 -right-20">Health</span>
       </div>
 
       <div className="max-w-7xl mx-auto px-4 md:px-6 relative z-10">
         <div className="text-center md:text-left mb-12 md:mb-20">
-          <span className="text-caramel font-black uppercase tracking-[0.3em] text-[10px]">The Science of Dough</span>
-          <h2 className="text-4xl md:text-6xl font-serif text-brown mt-2">Benefits Of <span className=" text-caramel">Breads</span> </h2>
+          <span className="text-caramel-text font-bold tracking-wider text-xs">The Science of Dough</span>
+          <h2 className="text-4xl md:text-6xl font-serif text-brown mt-2">Benefits Of <span className="text-caramel-text">Breads</span></h2>
         </div>
 
         {/* Mobile: Interactive Horizontal Stack (Peeking Cards) */}
@@ -78,9 +78,9 @@ export default function BreadBenefits() {
                 <benefit.icon className="w-8 h-8" />
               </div>
               <div className="space-y-2">
-                <span className="text-[10px] font-black uppercase tracking-widest text-caramel opacity-60">{benefit.tag}</span>
+                <span className="text-xs font-bold text-caramel-text">{benefit.tag}</span>
                 <h3 className="text-xl font-serif text-brown leading-tight">{benefit.title}</h3>
-                <p className="text-sm text-muted leading-relaxed">{benefit.desc}</p>
+                <p className="text-sm text-muted-foreground leading-relaxed">{benefit.desc}</p>
               </div>
             </motion.div>
           ))}
@@ -96,14 +96,14 @@ export default function BreadBenefits() {
                 </div>
                 <div className="space-y-1">
                   <h3 className="text-xl font-serif text-brown">{benefit.title}</h3>
-                  <p className="text-sm text-muted leading-relaxed">{benefit.desc}</p>
+                  <p className="text-sm text-muted-foreground leading-relaxed">{benefit.desc}</p>
                 </div>
               </div>
             ))}
           </div>
 
           <div className="relative flex justify-center">
-            <div className="absolute inset-0 bg-caramel/10 rounded-full blur-[100px] animate-pulse" />
+            <div className="absolute inset-0 bg-caramel/10 rounded-full blur-[100px]" aria-hidden="true" />
             <div className="relative z-10 w-full max-w-[400px] aspect-square rounded-full overflow-hidden border-[12px] border-white shadow-2xl">
               <motion.div
                 animate={{ y: [0, -20, 0] }}
@@ -129,7 +129,7 @@ export default function BreadBenefits() {
                 </div>
                 <div className="space-y-1">
                   <h3 className="text-xl font-serif text-brown">{benefit.title}</h3>
-                  <p className="text-sm text-muted leading-relaxed">{benefit.desc}</p>
+                  <p className="text-sm text-muted-foreground leading-relaxed">{benefit.desc}</p>
                 </div>
               </div>
             ))}
