@@ -1,29 +1,41 @@
 'use client';
 
-import { useEffect, useState, useRef, useCallback, Suspense } from 'react';
+import { useEffect, useState, useRef, useCallback, useSyncExternalStore, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { loadStripe } from '@stripe/stripe-js';
+import Link from 'next/link';
 import { useCartStore } from '@/store/useCartStore';
 import { useAuthStore } from '@/store/useAuthStore';
+import { useStoreSettings } from '@/lib/useStoreSettings';
 import axios from '@/lib/axios';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Checkbox } from '@/components/ui/checkbox';
-import { CreditCard, Truck, Tag, Loader2 } from 'lucide-react';
-import { motion } from 'framer-motion';
+import { CreditCard, Truck, Store, Loader2, LogIn, ShoppingBag } from 'lucide-react';
 import Image from 'next/image';
+import { toast } from 'react-toastify';
 
-const stripePromise = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY
-  ? loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY)
-  : null;
-
+const emptySubscribe = () => () => {};
 const isValidObjectId = (value) => /^[a-fA-F0-9]{24}$/.test(String(value || ''));
+const DRAFT_KEY = 'bakery-checkout-draft';
+
+const DELIVERY_SLOTS = [
+  'Next Available (30-45 min)',
+  'Morning (9:00 AM - 12:00 PM)',
+  'Afternoon (1:00 PM - 5:00 PM)',
+  'Evening (5:00 PM - 8:30 PM)',
+];
 
 export default function CheckoutPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen flex items-center justify-center"><Loader2 className="w-8 h-8 animate-spin text-sage" /></div>}>
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center">
+          <Loader2 className="w-8 h-8 animate-spin text-sage" />
+        </div>
+      }
+    >
       <CheckoutContent />
     </Suspense>
   );
@@ -31,71 +43,122 @@ export default function CheckoutPage() {
 
 function CheckoutContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const settings = useStoreSettings();
   const { items, getTotalPrice, clearCart, removeInvalidItems, removeFromCart, appliedCoupon, clearAppliedCoupon } = useCartStore();
   const { user } = useAuthStore();
-  const [isMounted, setIsMounted] = useState(false);
+  const isMounted = useSyncExternalStore(emptySubscribe, () => true, () => false);
   const orderPlacedRef = useRef(false);
   const couponAppliedRef = useRef(false);
-  
+
+  const [fulfillmentType, setFulfillmentType] = useState('delivery');
+  const [deliverySlot, setDeliverySlot] = useState(DELIVERY_SLOTS[0]);
+  const [orderNotes, setOrderNotes] = useState('');
   const [shippingInfo, setShippingInfo] = useState({
-    street: '', city: '', zipCode: '', country: 'Bangladesh', phone: ''
+    street: '',
+    city: 'Dhaka',
+    zipCode: '',
+    country: 'Bangladesh',
+    phone: '',
   });
   const [couponCode, setCouponCode] = useState('');
   const [discount, setDiscount] = useState(0);
-  const [paymentMethod, setPaymentMethod] = useState('Stripe');
+  const [paymentMethod, setPaymentMethod] = useState('COD');
   const [loading, setLoading] = useState(false);
   const [couponLoading, setCouponLoading] = useState(false);
   const [couponMessage, setCouponMessage] = useState({ type: '', text: '' });
   const [showMobileItems, setShowMobileItems] = useState(false);
 
-  const searchParams = useSearchParams();
   const subtotal = getTotalPrice();
-  const shippingFee = 60; // Flat fee for BD delivery
+  const baseShippingFee = settings.shippingFee ?? 60;
+  const freeThreshold = settings.freeShippingThreshold ?? 1500;
+  const shippingFee =
+    fulfillmentType === 'pickup' || (freeThreshold > 0 && subtotal >= freeThreshold)
+      ? 0
+      : baseShippingFee;
   const discountAmount = (subtotal * discount) / 100;
-  const finalTotal = subtotal + shippingFee - discountAmount;
+  const finalTotal = Math.max(0, subtotal + shippingFee - discountAmount);
 
-  const handleApplyCoupon = useCallback(async (codeToApply) => {
-    const isExplicitString = typeof codeToApply === 'string';
-    const code = (isExplicitString ? codeToApply : couponCode)?.trim();
-    
-    if (!code) return;
-    
-    setCouponLoading(true);
-    setCouponMessage({ type: '', text: '' });
+  // Restore saved checkout draft + user defaults once mounted
+  useEffect(() => {
+    if (!isMounted) return;
+    removeInvalidItems();
     try {
-      const response = await axios.post('coupons/validate', { 
-        code: code, 
-        totalAmount: subtotal 
-      });
-      setDiscount(response.data.discount);
-      setCouponMessage({ type: 'success', text: `Coupon applied! ${response.data.discount}% off.` });
-      
-      if (isExplicitString) {
-        setCouponCode(codeToApply);
+      const saved = sessionStorage.getItem(DRAFT_KEY);
+      if (saved) {
+        const draft = JSON.parse(saved);
+        Promise.resolve().then(() => {
+          if (draft.shippingInfo) setShippingInfo((prev) => ({ ...prev, ...draft.shippingInfo }));
+          if (draft.fulfillmentType) setFulfillmentType(draft.fulfillmentType);
+          if (draft.deliverySlot) setDeliverySlot(draft.deliverySlot);
+          if (draft.orderNotes) setOrderNotes(draft.orderNotes);
+          if (draft.paymentMethod) setPaymentMethod(draft.paymentMethod);
+        });
+      } else if (user) {
+        Promise.resolve().then(() => {
+          setShippingInfo((prev) => ({
+            ...prev,
+            street: prev.street || user.address || '',
+            phone: prev.phone || user.phone || '',
+          }));
+        });
       }
-    } catch (err) {
-      setCouponMessage({ type: 'error', text: err.response?.data?.message || 'Invalid coupon' });
-      setDiscount(0);
-    } finally {
-      setCouponLoading(false);
+    } catch {
+      // ignore storage errors
     }
-  }, [couponCode, subtotal]);
+  }, [isMounted, user, removeInvalidItems]);
+
+  // Persist draft across redirects
+  useEffect(() => {
+    if (!isMounted) return;
+    try {
+      sessionStorage.setItem(
+        DRAFT_KEY,
+        JSON.stringify({ shippingInfo, fulfillmentType, deliverySlot, orderNotes, paymentMethod })
+      );
+    } catch {
+      // ignore
+    }
+  }, [isMounted, shippingInfo, fulfillmentType, deliverySlot, orderNotes, paymentMethod]);
+
+  const handleApplyCoupon = useCallback(
+    async (codeToApply) => {
+      const isExplicitString = typeof codeToApply === 'string';
+      const code = (isExplicitString ? codeToApply : couponCode)?.trim();
+      if (!code) return;
+      if (!user) {
+        toast.info('Please sign in to apply a coupon code.');
+        return;
+      }
+
+      setCouponLoading(true);
+      setCouponMessage({ type: '', text: '' });
+      try {
+        const response = await axios.post('coupons/validate', {
+          code,
+          totalAmount: subtotal,
+        });
+        setDiscount(response.data.discount);
+        setCouponMessage({ type: 'success', text: `Coupon applied! ${response.data.discount}% off.` });
+        if (isExplicitString) setCouponCode(codeToApply);
+      } catch (err) {
+        setCouponMessage({ type: 'error', text: err.response?.data?.message || 'Invalid coupon' });
+        setDiscount(0);
+      } finally {
+        setCouponLoading(false);
+      }
+    },
+    [couponCode, subtotal, user]
+  );
 
   useEffect(() => {
-    setIsMounted(true);
-  }, []);
-
-  useEffect(() => {
-    if (isMounted && !couponAppliedRef.current) {
-      const couponFromUrl = searchParams.get('coupon');
-      const activeCoupon = couponFromUrl || appliedCoupon;
-      
-      if (activeCoupon && subtotal > 0 && discount === 0) {
-        couponAppliedRef.current = true;
-        handleApplyCoupon(activeCoupon);
-      }
+    if (!isMounted || !user || couponAppliedRef.current) return;
+    const activeCoupon = searchParams.get('coupon') || appliedCoupon;
+    if (activeCoupon && subtotal > 0 && discount === 0) {
+      couponAppliedRef.current = true;
+      handleApplyCoupon(activeCoupon);
     }
-  }, [isMounted]);
+  }, [isMounted, user, searchParams, appliedCoupon, subtotal, discount, handleApplyCoupon]);
 
   useEffect(() => {
     if (isMounted && items.length === 0 && !orderPlacedRef.current) {
@@ -103,16 +166,20 @@ function CheckoutContent() {
     }
   }, [isMounted, items.length, router]);
 
-  useEffect(() => {
-    if (isMounted) {
-      removeInvalidItems();
-    }
-  }, [isMounted, removeInvalidItems]);
-
   const handlePlaceOrder = async (e) => {
     if (e) e.preventDefault();
     if (!user) {
+      toast.info('Please sign in to place your order. Your details are saved!');
       router.push('/login?redirect=checkout');
+      return;
+    }
+
+    if (fulfillmentType === 'delivery' && (!shippingInfo.street.trim() || !shippingInfo.city.trim() || !shippingInfo.phone.trim())) {
+      toast.error('Please enter your street address, city, and phone number.');
+      return;
+    }
+    if (fulfillmentType === 'pickup' && !shippingInfo.phone.trim()) {
+      toast.error('Please provide a contact phone number for pickup.');
       return;
     }
 
@@ -126,60 +193,43 @@ function CheckoutContent() {
         }));
 
       if (sanitizedProducts.length === 0) {
-        throw new Error('Your cart has invalid products. Please re-add items from the shop.');
+        throw new Error('Your cart has invalid items. Please re-add them from the shop.');
       }
 
       const orderData = {
         products: sanitizedProducts,
         shippingAddress: shippingInfo,
         paymentMethod,
-        couponCode: couponCode || undefined
+        fulfillmentType,
+        deliverySlot,
+        orderNotes: orderNotes.trim(),
+        couponCode: discount > 0 ? couponCode : undefined,
       };
 
       if (paymentMethod === 'Stripe') {
-        if (!stripePromise) {
-          throw new Error('Stripe publishable key is missing');
-        }
-
         const sessionResponse = await axios.post('orders/checkout-session', orderData);
-
-        const unavailableIds = Array.isArray(sessionResponse.data?.warnings)
-          ? sessionResponse.data.warnings
-          : [];
-
-        if (unavailableIds.length > 0) {
-          unavailableIds.forEach((productId) => removeFromCart(productId));
-        }
-
         if (sessionResponse.data?.sessionUrl) {
+          sessionStorage.removeItem(DRAFT_KEY);
           window.location.href = sessionResponse.data.sessionUrl;
         } else {
-          throw new Error('Failed to create Stripe session URL');
+          throw new Error('Failed to start Stripe checkout session.');
         }
         return;
       }
 
       const response = await axios.post('orders', orderData);
-
       orderPlacedRef.current = true;
+      sessionStorage.removeItem(DRAFT_KEY);
       router.push(`/shop?cod_success=true&orderId=${response.data.data._id}`);
       clearCart();
     } catch (err) {
-      const serverMessage = err.response?.data?.message || err.message || 'Order placement failed';
-
-      if (typeof serverMessage === 'string' && serverMessage.startsWith('Some products are unavailable:')) {
-        const unavailableIds = serverMessage.match(/[a-fA-F0-9]{24}/g) || [];
-
-        if (unavailableIds.length > 0) {
-          unavailableIds.forEach((productId) => removeFromCart(productId));
-        }
-
-        alert('All items in your cart are unavailable right now. Please return to the shop.');
-        router.replace('/cart');
-        return;
+      const unavailable = err.response?.data?.unavailableItems;
+      if (Array.isArray(unavailable) && unavailable.length > 0) {
+        unavailable.forEach((item) => {
+          if (item.productId) removeFromCart(item.productId);
+        });
       }
-
-      alert(serverMessage);
+      toast.error(err.response?.data?.message || err.message || 'Order placement failed.');
     } finally {
       setLoading(false);
     }
@@ -191,122 +241,207 @@ function CheckoutContent() {
 
   return (
     <div className="max-w-7xl mx-auto px-4 md:px-6 py-8 md:py-12 pb-32 md:pb-12">
-      <h1 className="text-3xl md:text-4xl font-serif text-brown mb-8 md:mb-10">Checkout</h1>
+      <h1 className="text-3xl md:text-4xl font-serif text-brown mb-6">Checkout</h1>
 
-      {/* Mobile Sticky Order Bar (Top) */}
-      <div className="lg:hidden bg-cream-highlight -mx-6 px-6 py-4 border-b border-brown/5 sticky top-0 z-40 mb-8 shadow-sm flex justify-between items-center backdrop-blur-md bg-white/80">
-        <div>
-          <p className="text-[10px] uppercase font-bold text-muted tracking-widest">Total Due</p>
-          <p className="text-xl font-serif text-brown font-bold leading-tight">৳{finalTotal.toFixed(2)}</p>
+      {!user && (
+        <div className="mb-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-warning-bg border border-warning/30 p-4 rounded-2xl">
+          <div className="flex items-center gap-3 text-brown text-sm">
+            <LogIn className="w-5 h-5 text-warning shrink-0" />
+            <span>Sign in to apply vouchers and complete your order. Your form progress will be saved.</span>
+          </div>
+          <Link href="/login?redirect=checkout" className="shrink-0">
+            <Button className="bg-brown hover:bg-brown-hover text-cream rounded-xl h-11 px-5 text-sm font-semibold">
+              Sign In
+            </Button>
+          </Link>
         </div>
-        <Button 
-          variant="ghost" 
+      )}
+
+      {/* Mobile Summary Toggle Bar */}
+      <div className="lg:hidden bg-surface-elevated -mx-4 px-4 py-3.5 border-y border-border mb-6 flex justify-between items-center">
+        <div>
+          <p className="text-xs font-semibold text-muted-foreground">Total Due</p>
+          <p className="text-xl font-serif text-brown font-bold">৳{finalTotal.toFixed(2)}</p>
+        </div>
+        <Button
+          type="button"
+          variant="outline"
           onClick={() => setShowMobileItems(!showMobileItems)}
-          className="text-caramel font-bold text-sm h-auto p-0"
+          className="text-brown font-semibold text-sm h-11 border-border rounded-xl"
         >
-          {showMobileItems ? 'Hide Items' : `View ${items.length} Items`}
+          {showMobileItems ? 'Hide Summary' : `View ${items.length} Items`}
         </Button>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-16 items-start">
-        {/* Shipping & Payment */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-14 items-start">
+        {/* Form */}
         <form onSubmit={handlePlaceOrder} className="space-y-8">
-          <section className="space-y-6">
-            <h2 className="text-2xl font-serif text-brown flex items-center gap-2">
-              <Truck className="w-6 h-6 text-caramel" />
-              Shipping
+          {/* Fulfillment Mode */}
+          <section className="space-y-4">
+            <h2 className="text-2xl font-serif text-brown">How would you like it?</h2>
+            <div role="radiogroup" aria-label="Fulfillment method" className="grid grid-cols-2 gap-3">
+              {[
+                { id: 'delivery', label: 'Home Delivery', sub: shippingFee === 0 ? 'Free' : `৳${shippingFee}`, icon: Truck },
+                { id: 'pickup', label: 'In-Store Pickup', sub: 'Free · Dhaka Kitchen', icon: Store },
+              ].map((opt) => {
+                const active = fulfillmentType === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    onClick={() => setFulfillmentType(opt.id)}
+                    className={`p-4 rounded-2xl border-2 text-left transition-colors flex items-center gap-3 min-h-16 ${
+                      active ? 'border-sage bg-success-bg/60' : 'border-border bg-surface-elevated'
+                    }`}
+                  >
+                    <opt.icon className={`w-5 h-5 shrink-0 ${active ? 'text-sage' : 'text-muted-foreground'}`} aria-hidden="true" />
+                    <div>
+                      <p className="font-semibold text-sm text-brown">{opt.label}</p>
+                      <p className="text-xs text-muted-foreground">{opt.sub}</p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* Shipping Details */}
+          <section className="space-y-4">
+            <h2 className="text-2xl font-serif text-brown">
+              {fulfillmentType === 'delivery' ? 'Delivery Details' : 'Pickup Contact'}
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="md:col-span-2 space-y-2">
-                <Label className="text-xs font-bold text-muted uppercase">Street Address</Label>
-                <Input 
-                  required 
-                  className="h-12 rounded-xl border-brown/5 focus-visible:ring-caramel"
-                  value={shippingInfo.street}
-                  onChange={(e) => setShippingInfo({...shippingInfo, street: e.target.value})}
-                />
-              </div>
-              <div className="md:col-span-2 space-y-2">
-                <Label className="text-xs font-bold text-muted uppercase">Phone Number</Label>
-                <Input 
-                  required 
+              {fulfillmentType === 'delivery' && (
+                <>
+                  <div className="md:col-span-2 space-y-1.5">
+                    <Label htmlFor="checkout-street" className="text-sm font-semibold text-brown">Street Address</Label>
+                    <Input
+                      id="checkout-street"
+                      required
+                      placeholder="House, road, flat number"
+                      className="h-12 rounded-xl border-border bg-surface-elevated"
+                      value={shippingInfo.street}
+                      onChange={(e) => setShippingInfo({ ...shippingInfo, street: e.target.value })}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="checkout-city" className="text-sm font-semibold text-brown">City</Label>
+                    <Input
+                      id="checkout-city"
+                      required
+                      className="h-12 rounded-xl border-border bg-surface-elevated"
+                      value={shippingInfo.city}
+                      onChange={(e) => setShippingInfo({ ...shippingInfo, city: e.target.value })}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="checkout-zip" className="text-sm font-semibold text-brown">Postal Code</Label>
+                    <Input
+                      id="checkout-zip"
+                      className="h-12 rounded-xl border-border bg-surface-elevated"
+                      value={shippingInfo.zipCode}
+                      onChange={(e) => setShippingInfo({ ...shippingInfo, zipCode: e.target.value })}
+                    />
+                  </div>
+                </>
+              )}
+              <div className="md:col-span-2 space-y-1.5">
+                <Label htmlFor="checkout-phone" className="text-sm font-semibold text-brown">Phone Number</Label>
+                <Input
+                  id="checkout-phone"
+                  required
                   type="tel"
-                  placeholder="e.g. +880 1..."
-                  className="h-12 rounded-xl border-brown/5 focus-visible:ring-caramel"
+                  placeholder="+880 1XXX-XXXXXX"
+                  className="h-12 rounded-xl border-border bg-surface-elevated"
                   value={shippingInfo.phone}
-                  onChange={(e) => setShippingInfo({...shippingInfo, phone: e.target.value})}
+                  onChange={(e) => setShippingInfo({ ...shippingInfo, phone: e.target.value })}
                 />
               </div>
-              <div className="space-y-2">
-                <Label className="text-xs font-bold text-muted uppercase">City</Label>
-                <Input 
-                  required 
-                  className="h-12 rounded-xl border-brown/5 focus-visible:ring-caramel"
-                  value={shippingInfo.city}
-                  onChange={(e) => setShippingInfo({...shippingInfo, city: e.target.value})}
-                />
+              <div className="md:col-span-2 space-y-1.5">
+                <Label htmlFor="checkout-slot" className="text-sm font-semibold text-brown">
+                  Preferred {fulfillmentType === 'delivery' ? 'Delivery' : 'Pickup'} Window
+                </Label>
+                <select
+                  id="checkout-slot"
+                  value={deliverySlot}
+                  onChange={(e) => setDeliverySlot(e.target.value)}
+                  className="w-full h-12 rounded-xl border border-border bg-surface-elevated px-3 text-sm text-brown"
+                >
+                  {DELIVERY_SLOTS.map((slot) => (
+                    <option key={slot} value={slot}>{slot}</option>
+                  ))}
+                </select>
               </div>
-              <div className="space-y-2">
-                <Label className="text-xs font-bold text-muted uppercase">Zip Code</Label>
-                <Input 
-                  required 
-                  className="h-12 rounded-xl border-brown/5 focus-visible:ring-caramel"
-                  value={shippingInfo.zipCode}
-                  onChange={(e) => setShippingInfo({...shippingInfo, zipCode: e.target.value})}
+              <div className="md:col-span-2 space-y-1.5">
+                <Label htmlFor="checkout-notes" className="text-sm font-semibold text-brown">
+                  Order / Cake Message Notes (optional)
+                </Label>
+                <Textarea
+                  id="checkout-notes"
+                  maxLength={500}
+                  placeholder="Allergen alerts, cake inscription, or gate instructions..."
+                  className="min-h-[88px] rounded-xl border-border bg-surface-elevated"
+                  value={orderNotes}
+                  onChange={(e) => setOrderNotes(e.target.value)}
                 />
               </div>
             </div>
+            {fulfillmentType === 'delivery' && (
+              <p className="text-xs text-muted-foreground">
+                Delivering within {settings.deliveryRadiusKm}km of our Dhaka bakery ({settings.address}).
+              </p>
+            )}
           </section>
 
-          <section className="space-y-6">
-            <h2 className="text-2xl font-serif text-brown flex items-center gap-2">
-              <CreditCard className="w-6 h-6 text-caramel" />
-              Payment
-            </h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 md:gap-4">
-              <div 
-                onClick={() => setPaymentMethod('Stripe')}
-                className={`p-5 rounded-2xl border-2 cursor-pointer transition-all flex items-center gap-4 ${
-                  paymentMethod === 'Stripe' ? 'border-sage bg-sage/5' : 'border-brown/5 bg-white'
-                }`}
-              >
-                <CreditCard className={`w-6 h-6 ${paymentMethod === 'Stripe' ? 'text-sage' : 'text-muted'}`} />
-                <div className="text-left">
-                  <p className="font-bold text-sm text-brown">Online Payment</p>
-                  <p className="text-[10px] text-muted font-medium">Stripe Secure</p>
-                </div>
-              </div>
-              <div 
-                onClick={() => setPaymentMethod('COD')}
-                className={`p-5 rounded-2xl border-2 cursor-pointer transition-all flex items-center gap-4 ${
-                  paymentMethod === 'COD' ? 'border-sage bg-sage/5' : 'border-brown/5 bg-white'
-                }`}
-              >
-                <Truck className={`w-6 h-6 ${paymentMethod === 'COD' ? 'text-brown' : 'text-muted'}`} />
-                <div className="text-left">
-                  <p className="font-bold text-sm text-brown">Cash on Delivery</p>
-                  <p className="text-[10px] text-muted font-medium">Pay at doorstep</p>
-                </div>
-              </div>
+          {/* Payment */}
+          <section className="space-y-4">
+            <h2 className="text-2xl font-serif text-brown">Payment Method</h2>
+            <div role="radiogroup" aria-label="Payment method" className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {[
+                { id: 'Stripe', title: 'Card Payment', sub: 'Stripe Secure Checkout', icon: CreditCard },
+                { id: 'COD', title: 'Cash on Delivery', sub: 'Pay at doorstep / pickup', icon: Truck },
+              ].map((opt) => {
+                const active = paymentMethod === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    onClick={() => setPaymentMethod(opt.id)}
+                    className={`p-4 rounded-2xl border-2 text-left transition-colors flex items-center gap-3 min-h-16 ${
+                      active ? 'border-sage bg-success-bg/60' : 'border-border bg-surface-elevated'
+                    }`}
+                  >
+                    <opt.icon className={`w-5 h-5 shrink-0 ${active ? 'text-sage' : 'text-muted-foreground'}`} aria-hidden="true" />
+                    <div>
+                      <p className="font-semibold text-sm text-brown">{opt.title}</p>
+                      <p className="text-xs text-muted-foreground">{opt.sub}</p>
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           </section>
 
-          {/* Coupon Input - Now visible in main flow for mobile */}
-          <section className="p-6 bg-cream-highlight/30 rounded-2xl border border-brown/5 space-y-4">
-            <Label className="text-[10px] font-bold uppercase tracking-[0.2em] text-muted">Voucher Code</Label>
+          {/* Coupon Input */}
+          <section className="p-5 bg-cream-highlight rounded-2xl border border-border space-y-3">
+            <Label htmlFor="checkout-coupon" className="text-sm font-semibold text-brown">Voucher Code</Label>
             <div className="flex gap-2">
-              <Input 
-                placeholder="Enter code" 
-                className="h-12 rounded-xl border-brown/5 uppercase text-sm bg-white" 
+              <Input
+                id="checkout-coupon"
+                placeholder="Enter promo code"
+                className="h-12 rounded-xl border-border uppercase text-sm bg-surface-elevated"
                 value={couponCode}
                 onChange={(e) => setCouponCode(e.target.value)}
                 disabled={discount > 0}
               />
               {discount > 0 ? (
-                <Button 
-                  type="button" 
-                  variant="destructive" 
-                  className="h-12 rounded-xl px-6 border-none"
+                <Button
+                  type="button"
+                  className="h-12 rounded-xl px-5 bg-destructive text-cream hover:bg-destructive/90"
                   onClick={() => {
                     setDiscount(0);
                     setCouponCode('');
@@ -318,11 +453,11 @@ function CheckoutContent() {
                   Remove
                 </Button>
               ) : (
-                <Button 
-                  type="button" 
-                  variant="outline" 
-                  className="h-12 rounded-xl border-brown/5 px-6 font-bold text-xs uppercase tracking-widest text-brown border-none bg-white"
-                  onClick={handleApplyCoupon}
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-12 rounded-xl border-border px-6 font-semibold text-sm text-brown bg-surface-elevated"
+                  onClick={() => handleApplyCoupon()}
                   disabled={couponLoading || !couponCode}
                 >
                   {couponLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Apply'}
@@ -330,67 +465,69 @@ function CheckoutContent() {
               )}
             </div>
             {couponMessage.text && (
-              <p className={`text-xs font-bold px-2 ${couponMessage.type === 'success' ? 'text-sage' : 'text-red-500'}`}>
+              <p className={`text-xs font-semibold ${couponMessage.type === 'success' ? 'text-success' : 'text-destructive'}`}>
                 {couponMessage.text}
               </p>
             )}
           </section>
 
-          <Button 
-            type="submit" 
-            className="w-full h-16 md:h-20 rounded-2xl bg-sage hover:bg-brown-hover text-white text-xl font-bold shadow-lg transition-all hidden md:flex border-none"
+          <Button
+            type="submit"
+            className="w-full h-14 rounded-2xl bg-sage hover:bg-brown text-cream text-lg font-semibold shadow-warm transition-colors hidden lg:flex border-none"
             disabled={loading}
           >
-            {loading ? <Loader2 className="animate-spin" /> : 'Confirm Order'}
+            {loading ? <Loader2 className="animate-spin" /> : `Confirm Order · ৳${finalTotal.toFixed(2)}`}
           </Button>
         </form>
 
-        {/* Order Summary (Accordion on Mobile) */}
-        <aside className={`space-y-8 ${showMobileItems ? 'block' : 'hidden lg:block'}`}>
-          <Card className="rounded-[2.5rem] border-brown/5 shadow-soft overflow-hidden bg-white">
-            <CardHeader className="bg-cream-highlight/50 border-b border-brown/5 p-6 md:p-8">
+        {/* Order Summary */}
+        <aside className={`space-y-6 ${showMobileItems ? 'block' : 'hidden lg:block'}`}>
+          <Card className="rounded-3xl border-border shadow-soft overflow-hidden bg-surface-elevated">
+            <CardHeader className="bg-cream-highlight border-b border-border p-6">
               <CardTitle className="text-2xl font-serif text-brown">Order Summary</CardTitle>
             </CardHeader>
-            <CardContent className="p-6 md:p-8 space-y-8">
-              <div className="space-y-4 max-h-80 overflow-y-auto pr-2 custom-scrollbar">
+            <CardContent className="p-6 space-y-6">
+              <div className="space-y-4 max-h-80 overflow-y-auto pr-1 custom-scrollbar">
                 {items.map((item) => (
                   <div key={item.productId} className="flex justify-between items-center gap-4">
-                    <div className="flex items-center gap-3">
-                      <div className="w-14 h-14 rounded-xl overflow-hidden flex-shrink-0 border border-brown/5 relative">
-                        <Image 
-                          src={item.image || item.images?.[0] || 'https://via.placeholder.com/150'} 
-                          alt={item.name}
-                          fill
-                          className="object-cover"
-                          sizes="60px"
-                        />
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-14 h-14 rounded-xl overflow-hidden shrink-0 border border-border relative bg-cream-highlight">
+                        {item.image ? (
+                          <Image src={item.image} alt={item.name} fill className="object-cover" sizes="60px" />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center text-muted-foreground">
+                            <ShoppingBag className="w-5 h-5" />
+                          </div>
+                        )}
                       </div>
-                      <div>
-                        <p className="text-sm font-bold text-brown line-clamp-1">{item.name}</p>
-                        <p className="text-xs text-muted font-medium tracking-tight">Qty: {item.quantity}</p>
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-brown truncate">{item.name}</p>
+                        <p className="text-xs text-muted-foreground">Qty: {item.quantity}</p>
                       </div>
                     </div>
-                    <p className="text-sm font-bold text-brown">৳{(item.price * item.quantity).toFixed(2)}</p>
+                    <p className="text-sm font-bold text-brown shrink-0">
+                      ৳{(item.price * item.quantity).toFixed(2)}
+                    </p>
                   </div>
                 ))}
               </div>
 
-              <div className="space-y-4 pt-6 border-t border-brown/5">
-                <div className="flex justify-between text-muted text-sm font-medium">
+              <div className="space-y-3 pt-4 border-t border-border text-sm">
+                <div className="flex justify-between text-muted-foreground">
                   <span>Subtotal</span>
                   <span>৳{subtotal.toFixed(2)}</span>
                 </div>
-                <div className="flex justify-between text-muted text-sm font-medium">
-                  <span>Delivery</span>
-                  <span>৳{shippingFee.toFixed(2)}</span>
+                <div className="flex justify-between text-muted-foreground">
+                  <span>{fulfillmentType === 'pickup' ? 'Pickup' : 'Delivery'}</span>
+                  <span>{shippingFee === 0 ? 'Free' : `৳${shippingFee.toFixed(2)}`}</span>
                 </div>
                 {discount > 0 && (
-                  <div className="flex justify-between text-sage font-bold text-sm">
+                  <div className="flex justify-between text-success font-semibold">
                     <span>Discount ({discount}%)</span>
                     <span>-৳{discountAmount.toFixed(2)}</span>
                   </div>
                 )}
-                <div className="flex justify-between text-2xl font-serif text-brown pt-6 border-t-2 border-brown/5">
+                <div className="flex justify-between text-2xl font-serif text-brown pt-4 border-t border-border">
                   <span>Total Due</span>
                   <span>৳{finalTotal.toFixed(2)}</span>
                 </div>
@@ -399,21 +536,16 @@ function CheckoutContent() {
           </Card>
         </aside>
 
-        {/* Mobile Sticky Confirmation Bar (Bottom) */}
-        <div className="lg:hidden fixed bottom-0 left-0 right-0 p-4 bg-white/80 backdrop-blur-xl border-t border-brown/5 z-50 shadow-2xl">
-          <div className="max-w-md mx-auto">
-            <Button 
-              onClick={handlePlaceOrder}
-              disabled={loading}
-              className="w-full h-14 rounded-2xl bg-sage text-white font-bold text-base shadow-lg border-none active:scale-95 transition-transform flex items-center justify-center gap-2"
-            >
-              {loading ? <Loader2 className="animate-spin" /> : (
-                <>
-                  Confirm Order • ৳{finalTotal.toFixed(2)}
-                </>
-              )}
-            </Button>
-          </div>
+        {/* Mobile Sticky Confirmation Bar */}
+        <div className="lg:hidden fixed bottom-0 left-0 right-0 p-4 bg-surface-elevated/95 backdrop-blur-xl border-t border-border z-[40] shadow-warm">
+          <Button
+            type="button"
+            onClick={handlePlaceOrder}
+            disabled={loading}
+            className="w-full h-14 rounded-2xl bg-sage hover:bg-brown text-cream font-semibold text-base border-none"
+          >
+            {loading ? <Loader2 className="animate-spin" /> : `Confirm Order · ৳${finalTotal.toFixed(2)}`}
+          </Button>
         </div>
       </div>
     </div>
